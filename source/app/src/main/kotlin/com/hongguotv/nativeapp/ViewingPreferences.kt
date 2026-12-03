@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.hongguotv.nativeapp
+
+internal enum class VideoDecoderMode(val label: String) {
+    AUTOMATIC("硬解优先（自动回退）"),
+    COMPATIBLE_HARDWARE("尝试兼容硬解（HEVC）"),
+    SOFTWARE_ONLY("强制软件解码"),
+}
+
+/** 手机 / 电视自适应：自动识别，或在设置里手动锁定。 */
+internal enum class DisplayMode(val label: String) {
+    AUTO("自动识别"),
+    TV("电视模式"),
+    PHONE("手机模式"),
+}
+
+/** Local viewing preferences; unknown persisted values fall back to safe defaults. */
+internal data class ViewingPreferences(
+    val startupPage: Int = 0,
+    val homeAutoplay: Boolean = true,
+    val clockMode: Int = 1,
+    val seasonAutoplay: Boolean = true,
+    val videoDecoderMode: VideoDecoderMode = VideoDecoderMode.AUTOMATIC,
+    val displayMode: DisplayMode = DisplayMode.AUTO,
+    /** 提前加载下一集片头；关闭后不预取。 */
+    val preloadNext: Boolean = true,
+    /** 手机模式播放默认竖屏；关闭后才默认横屏全屏。 */
+    val alwaysPortrait: Boolean = true,
+    /** 电视模式按确定直接进入全屏播放，跳过详情页；长按仍可看详情。 */
+    val defaultFullscreen: Boolean = true,
+    /** 全屏播放控制条收起后，仍留在画面左上角的四项信息。 */
+    val showPlayerTitle: Boolean = false,
+    val showPlayerEpisode: Boolean = false,
+    val showPlayerSpeed: Boolean = false,
+    val showPlayerClock: Boolean = false,
+    /** 控制条无操作后自动收起的秒数。 */
+    val playerAutoHideSeconds: Int = 6,
+    /** 无缝连播：自动换集/跨季时不弹控制条、不播提示。 */
+    val seamlessPlayback: Boolean = true,
+    /** 遥控器无操作 5 秒后自动收起控制条。 */
+    val autoHideControls: Boolean = true,
+) {
+    fun initialTab(): Int = startupPage
+    companion object {
+        fun decode(values: Map<String, *>): ViewingPreferences {
+            fun number(key: String, range: IntRange, fallback: Int) =
+                (values[key] as? Int)?.takeIf { it in range } ?: fallback
+            val oldDecoderMode = if (values["forceSoftwareDecoding"] == true) VideoDecoderMode.SOFTWARE_ONLY
+                else VideoDecoderMode.AUTOMATIC
+            val decoderMode = VideoDecoderMode.entries.firstOrNull { it.name == values["videoDecoderMode"] }
+            val displayMode = DisplayMode.entries.firstOrNull { it.name == values["displayMode"] }
+            return ViewingPreferences(
+                number("startupTab", 0..8, if (values["startupPage"] == 1) 4 else 0),
+                values["homeAutoplay"] as? Boolean ?: true, number("clockMode", 0..2, 1),
+                values["seasonAutoplay"] as? Boolean ?: true,
+                decoderMode ?: oldDecoderMode,
+                displayMode ?: DisplayMode.AUTO,
+                values["preloadNext"] as? Boolean ?: true,
+                values["alwaysPortrait"] as? Boolean ?: true,
+                values["defaultFullscreen"] as? Boolean ?: true,
+                values["showPlayerTitle"] as? Boolean ?: false,
+                values["showPlayerEpisode"] as? Boolean ?: false,
+                values["showPlayerSpeed"] as? Boolean ?: false,
+                values["showPlayerClock"] as? Boolean ?: false,
+                number("playerAutoHideSeconds", 2..20, 6),
+                values["seamlessPlayback"] as? Boolean ?: true,
+                values["autoHideControls"] as? Boolean ?: true,
+            )
+        }
+    }
+}
