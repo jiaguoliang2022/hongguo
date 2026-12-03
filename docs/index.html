@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>唐三果 · APK 下载</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--card:rgba(19,27,45,.82);--line:rgba(148,163,184,.18);--text:#eef3ff;--muted:#94a3b8;--green:#22c55e;--green2:#16a34a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:
+radial-gradient(900px 500px at 15% -10%,rgba(34,197,94,.20),transparent 60%),
+radial-gradient(800px 600px at 110% 15%,rgba(59,130,246,.18),transparent 60%),
+linear-gradient(160deg,#070b14,#0b1220 55%,#070b14);color:var(--text);display:flex;align-items:center;justify-content:center;padding:22px 14px 30px}
+.wrap{width:100%;max-width:520px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px 20px 18px;box-shadow:0 24px 70px rgba(0,0,0,.45);backdrop-filter:blur(16px)}
+.head{display:flex;align-items:center;gap:14px}
+.logo{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-weight:800;font-size:28px;color:#06120a;background:linear-gradient(145deg,#4ade80,#16a34a);box-shadow:0 8px 24px rgba(34,197,94,.28);flex:0 0 auto}
+h1{font-size:23px;line-height:1.15;margin:0 0 4px;letter-spacing:.5px}
+.sub{margin:0;color:var(--muted);font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:7px;margin:18px 0 8px;padding:7px 11px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.10);border-radius:999px;font-size:12px;color:#86efac}
+.dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.12)}
+.version{display:flex;align-items:baseline;gap:10px;margin:2px 0 12px}
+.ver{font-size:31px;font-weight:800;letter-spacing:.3px}
+.size{color:var(--muted);font-size:13px}
+.notes{margin:0 0 16px;color:#b9c6dd;font-size:13px;line-height:1.65}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px;color:#cbd5e1;font-size:13px;font-weight:600}
+.section-title span{color:var(--muted);font-weight:400;font-size:11px}
+.btns{display:grid;gap:9px}
+a.dl{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:var(--text);padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.045);transition:.18s transform,.18s background,.18s border-color}
+a.dl:active{transform:scale(.985)}
+a.dl.primary{border-color:rgba(34,197,94,.55);background:linear-gradient(135deg,rgba(34,197,94,.25),rgba(22,163,74,.12))}
+a.dl.primary:hover{background:linear-gradient(135deg,rgba(34,197,94,.34),rgba(22,163,74,.18))}
+a.dl:hover{border-color:rgba(148,163,184,.38);background:rgba(255,255,255,.07)}
+.left{display:flex;flex-direction:column;gap:3px;min-width:0}
+.name{font-size:14px;font-weight:650}
+.host{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arrow{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.08);flex:0 0 auto;font-size:15px}
+.primary .arrow{background:rgba(34,197,94,.32)}
+.meta{margin-top:16px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.meta .k{font-size:11px;color:var(--muted);margin-bottom:5px}
+.meta .v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.55;word-break:break-all;color:#c7d2fe}
+.copy{margin-top:9px;width:100%;border:0;border-radius:10px;padding:9px;background:rgba(255,255,255,.08);color:#dbeafe;font-size:12px;font-weight:600}
+.copy:active{background:rgba(255,255,255,.14)}
+.tip{margin:14px 2px 2px;color:var(--muted);font-size:11.5px;line-height:1.65}
+.foot{text-align:center;color:#64748b;font-size:11px;margin-top:14px;line-height:1.7}
+.foot a{color:#93c5fd;text-decoration:none}
+@media(max-width:380px){.card{padding:18px 15px 15px}.logo{width:54px;height:54px;font-size:24px}h1{font-size:20px}.ver{font-size:27px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="card">
+    <div class="head">
+      <div class="logo">唐</div>
+      <div><h1>唐三果</h1><p class="sub">短剧客户端 · APK 下载</p></div>
+    </div>
+    <div class="badge"><span class="dot"></span><span id="status">当前最新版</span></div>
+    <div class="version"><span class="ver" id="version">4.6.180</span><span class="size" id="size">9.3 MB</span></div>
+    <p class="notes" id="notes">GitHub 纯净更新版 · 三路加速 · 断点续传</p>
+    <div class="section-title">选择下载线路 <span>失败可换下一条</span></div>
+    <div class="btns" id="buttons"></div>
+    <div class="meta">
+      <div class="k">SHA-256 校验</div>
+      <div class="v" id="sha">8edb0e9f23d0def435b69b4e066c8b9e0042e23f8c9112df2caeb2a176bb81cc</div>
+      <button class="copy" id="copy">复制校验值</button>
+    </div>
+    <p class="tip">安装提示：下载后如果手机提示“未知来源”，请在系统设置中允许浏览器或文件管理器安装应用。APK 与旧版使用同一签名，可直接覆盖安装。</p>
+  </main>
+  <div class="foot">更新仓库：<a href="https://github.com/jiaguoliang2022/hongguo" target="_blank" rel="noopener">jiaguoliang2022/hongguo</a><br>本页面只提供唐三果客户端下载。</div>
+</div>
+<script>
+const MANIFEST = "https://github.com/jiaguoliang2022/hongguo/releases/latest/download/update.json";
+const DEFAULT = {
+  version: "4.6.180",
+  size: 9731988,
+  sha: "8edb0e9f23d0def435b69b4e066c8b9e0042e23f8c9112df2caeb2a176bb81cc",
+  notes: "GitHub 纯净更新版 · 三路加速 · 断点续传",
+  urls: [
+    "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
+    "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
+    "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
+    "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk"
+  ]
+};
+function fmt(bytes){return (bytes/1048576).toFixed(1)+" MB"}
+function hostOf(url){try{return new URL(url).host}catch(e){return ""}}
+function label(url){
+  const h=hostOf(url);
+  if(h==="gh-proxy.com") return ["gh-proxy 加速","推荐，速度较快"];
+  if(h==="ghfast.top") return ["ghfast 加速","备用加速线路"];
+  if(h==="github.com") return ["GitHub 原始地址","官方 Release 直连"];
+  if(h==="ghproxy.net") return ["ghproxy 备用","较慢，最后兜底"];
+  return ["备用线路",h];
+}
+function render(data){
+  document.getElementById("version").textContent=data.version;
+  document.getElementById("size").textContent=fmt(data.size);
+  document.getElementById("sha").textContent=data.sha;
+  document.getElementById("notes").textContent=data.notes;
+  const box=document.getElementById("buttons"); box.innerHTML="";
+  (data.urls||[]).filter(Boolean).forEach((url,i)=>{
+    const [name,desc]=label(url);
+    const a=document.createElement("a");
+    a.className="dl"+(i===0?" primary":"");
+    a.href=url; a.target="_blank"; a.rel="noopener";
+    const left=document.createElement("div"); left.className="left";
+    const n=document.createElement("div"); n.className="name"; n.textContent=name;
+    const h=document.createElement("div"); h.className="host"; h.textContent=desc+" · "+hostOf(url);
+    left.appendChild(n); left.appendChild(h);
+    const ar=document.createElement("div"); ar.className="arrow"; ar.textContent="↓";
+    a.appendChild(left); a.appendChild(ar); box.appendChild(a);
+  });
+}
+async function refresh(){
+  try{
+    const r=await fetch(MANIFEST+"?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok) throw new Error("manifest");
+    const d=await r.json();
+    if(d.packageName!=="com.duanjuzhijia.shortplay"||!d.apk) throw new Error("package");
+    const urls=[d.apk.url].concat(d.apk.mirrors||[]).filter(Boolean);
+    render({version:d.versionName,size:d.apk.size,sha:d.apk.sha256,notes:d.notes||DEFAULT.notes,urls});
+    document.getElementById("status").textContent="已同步最新版本";
+  }catch(e){ render(DEFAULT); }
+}
+document.getElementById("copy").addEventListener("click",async()=>{
+  const text=document.getElementById("sha").textContent.trim();
+  try{await navigator.clipboard.writeText(text);document.getElementById("copy").textContent="已复制";setTimeout(()=>document.getElementById("copy").textContent="复制校验值",1400)}
+  catch(e){document.getElementById("copy").textContent="长按上方文本复制"}
+});
+render(DEFAULT); refresh();
+</script>
+</body>
+</html>
