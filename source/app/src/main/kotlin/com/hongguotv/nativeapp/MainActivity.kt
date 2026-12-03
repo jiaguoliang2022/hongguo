@@ -392,6 +392,7 @@ class MainActivity : Activity() {
     private var producerDialog: ProducerWorksDialog? = null
     private var accountFavoriteButton: TextView? = null
     private var reservationOnline = true
+    private var notificationPermissionAsked = false
     private val reservationFilters = mutableListOf<View>()
     private var accountHistoryScope = 0
     private lateinit var cloudAccount: AccountController
@@ -527,6 +528,7 @@ class MainActivity : Activity() {
     private var startupApplied = false
     private var settingsAccountStatus: TextView? = null
     private var settingsGroup = 0
+    private var phoneSettingsDetail: Int? = null
     private val settingsPositions = IntArray(6)
     private var settingsSidebar = emptyList<View>()
     private var settingsRows = emptyList<View>()
@@ -1036,6 +1038,12 @@ class MainActivity : Activity() {
                 { direction -> skipEpisode(direction) },
                 { if ((foreground || inPip()) && screen == "player") returnToDetail() },
             )
+        PlaybackControlBus.onPlay = { main.post { if (screen == "player") requestPlayback(true) } }
+        PlaybackControlBus.onPause = { main.post { if (screen == "player") requestPlayback(false) } }
+        PlaybackControlBus.onToggle = { main.post { if (screen == "player") togglePlayback() } }
+        PlaybackControlBus.onNext = { main.post { skipEpisode(1, allowBackground = true) } }
+        PlaybackControlBus.onPrevious = { main.post { skipEpisode(-1, allowBackground = true) } }
+        PlaybackControlBus.onStop = { main.post { if (screen == "player") returnToDetail() } }
         message(base(), "正在读取本机记录…")
         loadLibrary()
     }
@@ -1307,7 +1315,7 @@ class MainActivity : Activity() {
         leaveCollection()
         tabState[tab] = CatalogState(page, catalog, hasMore, ranking)
         tabFocus[tab] = catalogFocus
-        if (next == 6) { settingsGroup = 0; settingsPositions[0] = 0 }
+        if (next == 6) { settingsGroup = 0; settingsPositions[0] = 0; phoneSettingsDetail = null }
         tab = next
         main.post { updateSyncEntryChip() }
         val saved = tabState[next]
@@ -1442,6 +1450,7 @@ class MainActivity : Activity() {
         hasMore = false
         ranking = null
         catalogFocus = ""
+        pendingCatalogScrollY = 0
         showCatalog(load = true, focusType = true)
     }
 
@@ -1465,6 +1474,7 @@ class MainActivity : Activity() {
         }
         collection = "hotMore"
         hotContentType = ContentType.COMIC
+        pendingCatalogScrollY = 0
         page = 2
         catalogFocus = ""
         showCatalog(true)
@@ -1489,12 +1499,13 @@ class MainActivity : Activity() {
     // 手机追剧页的「本机 / 红果」来源；null 表示默认跟随登录状态。
     private var personalCloudScope: Boolean? = null
     private var personalSearch = ""
+    private var personalFilter = "全部"
     private var personalCountLabel: TextView? = null
     private var phonePersonalItemsHost: LinearLayout? = null
 
     private fun personalCloudSelected(): Boolean = personalCloudScope ?: cloudAccount.signedIn
 
-    private fun personalRows(tab: Int): List<Series> =
+    private fun personalRowsAll(tab: Int): List<Series> =
         when {
             tab == 3 && personalCloudSelected() ->
                 cloudAccount.favoriteState().rows.map { it.series }.distinctBy { it.id }
@@ -1507,6 +1518,24 @@ class MainActivity : Activity() {
             tab == 4 -> library.history().sortedByDescending { it.updatedAt }.map { it.series }
             else -> emptyList()
         }
+
+    /** 手机追剧页顶部的「全部 / 想看 / 在看 / 有更新」只过滤追剧，不改原始收藏。 */
+    private fun personalRows(tab: Int): List<Series> {
+        val rows = personalRowsAll(tab)
+        if (tab != 3 || personalFilter == "全部") return rows
+        return when (personalFilter) {
+            "想看" -> {
+                val later = library.later().map { it.id }.toSet()
+                rows.filter { it.id in later }
+            }
+            "在看" -> rows.filter { row ->
+                val progress = library.progress(row.id)
+                progress != null && !progress.completed
+            }
+            "有更新" -> rows.filter { row -> (library.favoriteUpdate(row.id)?.added ?: 0) > 0 }
+            else -> rows
+        }
+    }
 
     private data class PersonalHistory(
         val series: Series,
@@ -1822,7 +1851,7 @@ class MainActivity : Activity() {
         if (tab == 6) {
             val body = column()
             container.addView(body, lp(-1, 0).apply { weight = 1f })
-            settings(body)
+            settings(body, if (phoneUi()) phoneSettingsDetail else null)
             settingsSidebar.getOrNull(settingsGroup)?.let { nav[tab].nextFocusDownId = it.id }
             if (focusNav) nav[tab].requestFocus()
             return
@@ -1944,7 +1973,9 @@ class MainActivity : Activity() {
                 phonePersonalHeader(container, tab)
                 nav.forEach { it.nextFocusDownId = container.getChildAt(container.childCount - 1).id }
             }
-            val heading = if (phone) column() else row().apply { setPadding(0, dp(4), 0, dp(4)) }
+            val heading =
+                if (phone) column().apply { visibility = View.GONE }
+                else row().apply { setPadding(0, dp(4), 0, dp(4)) }
             heading.addView(
                 text(
                         when (tab) {
@@ -2021,7 +2052,7 @@ class MainActivity : Activity() {
                     else "本机与账户历史已合并 · 按最近观看排序 · ${cloudAccount.historyStatus}"
                 container.addView(text(note, 12f, muted).apply { maxLines = 2 })
             }
-            if (tab == 5) {
+            if (tab == 5 && !phone) {
                 val state = cloudAccount.reservationState(reservationOnline)
                 val filters = row().apply { setPadding(0, dp(2), 0, dp(4)) }
                 for (online in listOf(true, false)) {
@@ -2150,11 +2181,119 @@ class MainActivity : Activity() {
         } else catalogGrid(body, focusNav, focusType)
     }
 
+    /** 手机分类页头部：圆形返回 + 标题 + 三段等宽玻璃胶囊，替代电视端的大文字按钮。 */
+    private fun phoneCollectionHeader(body: LinearLayout) {
+        val root = column()
+        root.setPadding(0, phoneTopSafeInset(), 0, 0)
+        val top = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(4))
+        }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = UiType.snap(22f)
+            setTextColor(TvStyle.text)
+            gravity = Gravity.CENTER
+            background = TvStyle.glass(this@MainActivity, radius = 20)
+            isClickable = true
+            contentDescription = "返回首页"
+            setOnClickListener {
+                leaveCollection()
+                showCatalog()
+            }
+        }
+        collectionBack = back
+        top.addView(back, lp(dp(40), dp(40)).apply { rightMargin = dp(12) })
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(
+            text(
+                when (collection) {
+                    "later" -> "稍后看"
+                    "updates" -> "收藏有更新"
+                    "resume" -> "接着看"
+                    else -> "发现"
+                },
+                22f,
+            ).apply { setTypeface(null, Typeface.BOLD) },
+        )
+        if (catalog.isNotEmpty()) {
+            heading.addView(text(" · ${catalog.size}", 12.5f, muted).apply { setPadding(dp(3), dp(5), 0, 0) })
+        }
+        top.addView(heading, lp(0, -2).apply { weight = 1f })
+        top.addView(
+            TextView(this).apply {
+                text = "↻"
+                textSize = UiType.snap(20f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "刷新"
+                setOnClickListener { showCatalog(true) }
+            },
+            lp(dp(40), dp(40)),
+        )
+        root.addView(top, lp(-1, -2))
+
+        if (collection == "hot" || collection == "hotMore") {
+            typeButtons.clear()
+            val selected = if (collection == "hot") ContentType.COMIC else hotContentType
+            val segment = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                background = TvStyle.glass(this@MainActivity, radius = 24)
+            }
+            ContentType.entries.forEach { type ->
+                val cell = TextView(this).apply {
+                    text = type.label
+                    textSize = UiType.snap(14.5f)
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    setTextColor(if (selected == type) TvStyle.background else muted)
+                    typeface = if (selected == type) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    background =
+                        if (selected == type) TvStyle.shape(this@MainActivity, TvStyle.text, radius = 20)
+                        else TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 20)
+                    setOnClickListener { switchContentType(type) }
+                }
+                typeButtons[type] = cell
+                segment.addView(cell, LinearLayout.LayoutParams(0, dp(42), 1f))
+            }
+            root.addView(
+                segment,
+                lp(-1, dp(50)).apply {
+                    leftMargin = dp(16)
+                    rightMargin = dp(16)
+                    topMargin = dp(4)
+                    bottomMargin = dp(8)
+                },
+            )
+        } else {
+            root.addView(
+                text(
+                    when (collection) {
+                        "later" -> "还没开看的短剧，按加入时间排列"
+                        "updates" -> "追剧里有新集数的作品"
+                        "resume" -> "看过但还没看完的短剧"
+                        else -> ""
+                    },
+                    12f,
+                    muted,
+                ).apply { setPadding(dp(18), dp(2), dp(16), dp(8)) },
+                lp(-1, -2),
+            )
+        }
+        body.addView(root, lp(-1, -2))
+    }
+
     private fun addCollectionHeader(body: LinearLayout) {
         collectionBack = null
         if (collection != null) {
+            if (phoneUi()) {
+                phoneCollectionHeader(body)
+                return
+            }
             val heading = row()
-            if (phoneUi()) heading.setPadding(0, phoneTopSafeInset(), 0, 0)
             collectionBack =
                 addButton(heading, "‹ 返回首页") {
                         leaveCollection()
@@ -2218,7 +2357,7 @@ class MainActivity : Activity() {
                 clipToPadding = false
             }
         catalogScroll = scroll
-        val list = column().apply { if (phoneUi()) setPadding(0, 0, 0, dp(96)) }
+        val list = column().apply { if (phoneUi()) setPadding(0, 0, 0, dp(112)) }
         scroll.addView(list)
         body.addView(scroll, lp(-1, 0).apply { weight = 1f })
         var restoringScroll = true
@@ -2311,14 +2450,18 @@ class MainActivity : Activity() {
                 card.tag = item.id
                 catalogCards[item.id] = card
                 val position = if (tab == 2) ranking?.positions?.get(item.id) else null
-                val artwork = FrameLayout(this).apply { setBackgroundColor(TvStyle.surface) }
+                val artwork = FrameLayout(this).apply {
+                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = 12)
+                }
+                val posterAspect = if (phoneUi()) .75f else TvStyle.POSTER_ASPECT
                 card.addView(
                     artwork,
-                    lp(-1, ((width - dp(8)) / TvStyle.POSTER_ASPECT).roundToInt()),
+                    lp(-1, ((width - dp(8)) / posterAspect).roundToInt()),
                 )
                 val image =
                     ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
+                        clipToOutline = true
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }
                 artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
@@ -2342,7 +2485,7 @@ class MainActivity : Activity() {
                         "$rankLabel，${item.title}，${position?.heat?.ifBlank { "热度暂无" } ?: "热度暂无"}"
                 }
                 card.addView(
-                    text(item.title, 14f).apply {
+                    text(item.title, if (phoneUi()) 13.5f else 14f).apply {
                         maxLines = 2
                         minLines = 2
                         ellipsize = TextUtils.TruncateAt.END
@@ -2376,7 +2519,7 @@ class MainActivity : Activity() {
                         else -> item.badge
                     }
                 val badge =
-                    text(summary, 12f, if (tab == 2) accent else muted)
+                    text(summary, if (phoneUi()) 11.5f else 12f, if (tab == 2) accent else muted)
                         .apply {
                             maxLines = if (tab == 5) 3 else if (tab == 3 || tab == 4) 2 else 1
                             minLines = maxLines
@@ -2437,7 +2580,7 @@ class MainActivity : Activity() {
                 )
                 cards += card
             }
-            list.addView(line, lp(-1, -2).apply { bottomMargin = dp(10) })
+            list.addView(line, lp(-1, -2).apply { bottomMargin = dp(12) })
         }
         // 无限滚动：不再放上一页/下一页按钮；电视端在最后一行继续按“下”自动续载。
         val loadProbe =
@@ -2846,26 +2989,42 @@ class MainActivity : Activity() {
 
     /** 手机搜索页：系统输入法 + 搜索历史，不再使用电视遥控键盘。 */
     private fun phoneSearchBar(): View {
-        val bar = column().apply { setPadding(dp(16), 0, dp(16), 0) }
+        val bar = column().apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
         val line = row().apply { gravity = Gravity.CENTER_VERTICAL }
         val back =
             text("‹", 18f, muted).apply {
                 gravity = Gravity.CENTER
-                background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = 22)
+                background = TvStyle.glass(this@MainActivity, radius = 22)
                 isClickable = true
                 contentDescription = "返回"
                 setOnClickListener { switchTab(0) }
             }
         line.addView(back, lp(dp(44), dp(44)).apply { rightMargin = dp(8) })
+        val box =
+            row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = 22)
+                setPadding(dp(14), 0, dp(10), 0)
+            }
+        box.addView(
+            ImageView(this).apply {
+                setImageDrawable(TvGlyph(7, dp(19), muted))
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            lp(dp(19), dp(19)),
+        )
         val edit =
             EditText(this).apply {
-                hint = "输入剧名或拼音"
+                hint = "搜索剧名或拼音"
                 setSingleLine()
-                textSize = UiType.snap(15f)
+                textSize = UiType.snap(14f)
                 setTextColor(white)
                 setHintTextColor(muted)
-                background = rounded(TvStyle.surface)
-                setPadding(dp(14), dp(9), dp(14), dp(9))
+                background = null
+                includeFontPadding = false
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, 0, 0)
                 imeOptions = EditorInfo.IME_ACTION_SEARCH
                 setText(searchDraft ?: query)
                 setSelection(text.length)
@@ -2895,9 +3054,22 @@ class MainActivity : Activity() {
                 }
             }
         searchInput = edit
-        line.addView(edit, lp(0, -2).apply { weight = 1f })
-        addButton(line, "搜索") { runSearch(edit.text.toString()) }
-        bar.addView(line, lp(-1, -2).apply { topMargin = dp(2) })
+        box.addView(edit, lp(0, dp(44)).apply { weight = 1f })
+        line.addView(box, lp(0, dp(44)).apply { weight = 1f; rightMargin = dp(8) })
+        line.addView(
+            TextView(this).apply {
+                text = "搜索"
+                textSize = UiType.snap(13.5f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                setPadding(dp(14), 0, dp(14), 0)
+                background = TvStyle.glass(this@MainActivity, radius = 22)
+                isClickable = true
+                setOnClickListener { runSearch(edit.text.toString()) }
+            },
+            lp(-2, dp(44)),
+        )
+        bar.addView(line, lp(-1, -2))
         return bar
     }
 
@@ -2909,14 +3081,20 @@ class MainActivity : Activity() {
         val items =
             if (history.isEmpty()) listOf("神明弃我", "剑宗团宠小师妹", "全球死考", "文盲修仙")
             else history
-        list.addView(text(if (history.isEmpty()) "试试这些" else "搜索历史", 13f, muted))
+        list.addView(
+            text(if (history.isEmpty()) "大家都在搜" else "搜索历史", 12.5f, muted)
+                .apply { setPadding(dp(2), dp(4), dp(2), dp(8)) },
+        )
         items.forEach { q ->
             list.addView(
-                text(q, 15f).apply {
-                    setPadding(dp(4), dp(12), dp(4), dp(12))
+                text(q, 14.5f).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = 12)
+                    isClickable = true
                     setOnClickListener { runSearch(q) }
                 },
-                lp(-1, -2),
+                lp(-1, dp(46)).apply { bottomMargin = dp(7) },
             )
         }
         container.addView(list, lp(-1, -2))
@@ -2953,13 +3131,12 @@ class MainActivity : Activity() {
 
         phoneBanner(list, items)
 
-        val allHeader = row().apply { setPadding(dp(16), dp(16), dp(16), dp(8)) }
+        val allHeader = row().apply { setPadding(dp(16), dp(18), dp(16), dp(10)) }
         allHeader.addView(
-            text("全部热播", 20f).apply { setTypeface(null, Typeface.BOLD) },
+            text("热门剧", 20f).apply { setTypeface(null, Typeface.BOLD) },
             lp(0, -2).apply { weight = 1f },
         )
-        allHeader.addView(text("上下滑", 12f, muted).apply { setPadding(0, 0, dp(10), 0) })
-        allHeader.addView(text("${items.size} 部", 12f, muted))
+        allHeader.addView(text("${items.size} 部", 11.5f, muted))
         list.addView(allHeader, lp(-1, -2))
 
         val columns = UiScale.phoneColumns(this)
@@ -3048,11 +3225,11 @@ class MainActivity : Activity() {
         val slides = items.take(5)
         val inset = statusBarInset()
         // 字号放大时 Banner 也要跟着长高，否则标题/简介会把底部信息顶出画面。
-        val base = if (tabletUi()) 400 else 470
+        val base = if (tabletUi()) 380 else 430
         val fontScale = resources.configuration.fontScale.coerceIn(1f, 1.3f)
         val height = (dp((base * (0.65f + 0.35f * fontScale)).toInt())) + inset
         val hero = FrameLayout(this)
-        parent.addView(hero, lp(-1, height).apply { leftMargin = dp(16); rightMargin = dp(16) })
+        parent.addView(hero, lp(-1, height))
         val images = mutableListOf<ImageView>()
         slides.forEach { item ->
             val image =
@@ -3222,6 +3399,82 @@ class MainActivity : Activity() {
         )
     }
 
+    /** 追剧页顶部更多菜单：只放常用操作，避免把标题栏塞满图标。 */
+    private fun phonePersonalMore(tab: Int, anchor: View) {
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        if (tab == 3) actions += "检查追剧更新" to { favoriteMonitor.check(force = true) }
+        actions += "云预约" to { switchTab(5) }
+        actions += "追剧同步" to { deviceConsole.show(1) }
+        if (tab == 4) {
+            actions += "管理本机记录" to {
+                val rows = library.history()
+                if (rows.isEmpty()) {
+                    Toast.makeText(this, "本机还没有观看记录", Toast.LENGTH_SHORT).show()
+                } else {
+                    tvTools.choose(
+                        "选择要管理的本机观看记录",
+                        rows.map { it.series.title },
+                        anchor,
+                        { index -> manageHistory(rows[index].series, anchor) },
+                        "清空本机记录",
+                    ) {
+                        tvTools.confirm("清空本机记录", "只删除本机进度，红果账户记录不受影响。", anchor) {
+                            library.clearHistory()
+                            showCatalog()
+                        }
+                    }
+                }
+            }
+        }
+        actions += "设置" to { switchTab(6) }
+        tvTools.choose("更多", actions.map { it.first }, anchor, { actions[it].second() }, compact = true)
+    }
+
+    /** 追剧页磨砂续看卡：参考版的一条大卡，而不是再堆一张海报。 */
+    private fun phoneResumeCard(parent: LinearLayout, tab: Int) {
+        if (tab != 3) return
+        val resume = personalHistoryRows().maxByOrNull { it.updatedAt } ?: return
+        val card =
+            row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = TvStyle.glass(this@MainActivity, radius = 16)
+                isClickable = true
+                setOnClickListener { openDetail(resume.series, true, cloudProgress = if (personalCloudSelected()) mergedCloudProgress(resume.series.id) else null) }
+            }
+        card.addView(
+            TextView(this).apply {
+                text = "▶"
+                textSize = UiType.snap(14f)
+                setTextColor(Color.rgb(14, 15, 18))
+                gravity = Gravity.CENTER
+                background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = 22)
+            },
+            lp(dp(44), dp(44)).apply { rightMargin = dp(12) },
+        )
+        val copy = column()
+        copy.addView(text("继续观看", 10.5f, muted))
+        copy.addView(
+            text(resume.series.title, 14f).apply {
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(2), 0, 0)
+            },
+            lp(-1, -2),
+        )
+        copy.addView(
+            text("第 ${resume.episodeIndex + 1} 集 · ${formatTime(resume.position)}", 10.5f, muted)
+                .apply { setPadding(0, dp(2), 0, 0) },
+        )
+        card.addView(copy, lp(0, -2).apply { weight = 1f })
+        card.addView(
+            text(if (resume.completed) "已看完" else "接着看", 10.5f, muted),
+            lp(-2, -2),
+        )
+        parent.addView(card, lp(-1, -2).apply { leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(10) })
+    }
+
     /** 手机追剧 / 最近观看页：三列海报网格，贴合官方收藏页。 */
     private fun phonePersonalList(parent: LinearLayout, items: List<Series>, tab: Int) {
         phonePersonalItemsHost = parent
@@ -3234,6 +3487,7 @@ class MainActivity : Activity() {
             if (query.isBlank()) items
             else items.filter { it.title.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true) }
         parent.removeAllViews()
+        phoneResumeCard(parent, tab)
         if (visible.isEmpty()) {
             phonePersonalEmpty(parent, tab, query)
             return
@@ -3276,28 +3530,61 @@ class MainActivity : Activity() {
                     }
                 loadCover(image, item.cover)
                 poster.addView(image, FrameLayout.LayoutParams(-1, -1))
-                // 收藏页每张都已收藏，心形只做状态提示，不拦截卡片点击。
+                // 右上角更多：不遮挡卡片点击，长按仍可管理。
                 poster.addView(
-                    text("♥", 14f, accent).apply {
+                    text("⋯", 15f, Color.WHITE).apply {
                         gravity = Gravity.CENTER
-                        background = TvStyle.shape(this@MainActivity, TvStyle.surface, TvStyle.outline, 13)
+                        background = TvStyle.shape(this@MainActivity, Color.argb(158, 0, 0, 0), radius = 13)
+                        isClickable = true
+                        contentDescription = "更多操作"
+                        setOnClickListener { quickActions(item, it) }
                     },
                     FrameLayout.LayoutParams(dp(26), dp(26), Gravity.TOP or Gravity.END).apply {
-                        topMargin = dp(8)
-                        rightMargin = dp(8)
+                        topMargin = dp(7)
+                        rightMargin = dp(7)
                     },
                 )
+                val state =
+                    when {
+                        (library.favoriteUpdate(item.id)?.added ?: 0) > 0 -> "有更新"
+                        (library.progress(item.id) != null && !library.progress(item.id)!!.completed) -> "在看"
+                        library.later().any { it.id == item.id } -> "想看"
+                        else -> ""
+                    }
+                if (state.isNotBlank()) {
+                    poster.addView(
+                        text(state, 10f, Color.WHITE).apply {
+                            setPadding(dp(7), dp(3), dp(7), dp(3))
+                            background =
+                                TvStyle.shape(
+                                    this@MainActivity,
+                                    when (state) {
+                                        "有更新" -> Color.argb(230, 245, 158, 11)
+                                        "想看" -> Color.argb(230, 59, 130, 246)
+                                        else -> Color.argb(230, 34, 197, 94)
+                                    },
+                                    radius = 5,
+                                )
+                        },
+                        FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
+                            leftMargin = dp(7)
+                            bottomMargin = dp(7)
+                        },
+                    )
+                }
                 val countLabel = item.badge.ifBlank { "短剧" }.replace("全", "共")
-                poster.addView(
-                    text(countLabel, 11f, Color.WHITE).apply {
-                        setPadding(dp(6), dp(3), dp(6), dp(3))
-                        background = TvStyle.shape(this@MainActivity, Color.argb(145, 0, 0, 0), radius = 5)
-                    },
-                    FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                        leftMargin = dp(8)
-                        bottomMargin = dp(8)
-                    },
-                )
+                if (state.isBlank()) {
+                    poster.addView(
+                        text(countLabel, 10f, Color.WHITE).apply {
+                            setPadding(dp(6), dp(3), dp(6), dp(3))
+                            background = TvStyle.shape(this@MainActivity, Color.argb(145, 0, 0, 0), radius = 5)
+                        },
+                        FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
+                            leftMargin = dp(7)
+                            bottomMargin = dp(7)
+                        },
+                    )
+                }
                 cell.addView(poster, lp(width, (width / TvStyle.POSTER_ASPECT).roundToInt()))
                 cell.addView(
                     text(item.title, 13.5f).apply {
@@ -3305,6 +3592,20 @@ class MainActivity : Activity() {
                         ellipsize = TextUtils.TruncateAt.END
                         setPadding(dp(2), dp(7), dp(2), 0)
                         gravity = Gravity.START
+                    },
+                    lp(-1, -2),
+                )
+                val progress = library.progress(item.id)
+                cell.addView(
+                    text(
+                        if (progress != null) "第 ${progress.episodeIndex + 1} 集 · ${formatTime(progress.position)}"
+                        else item.badge.ifBlank { item.tags.ifBlank { "短剧" } },
+                        10.5f,
+                        muted,
+                    ).apply {
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(dp(2), dp(3), dp(2), 0)
                     },
                     lp(-1, -2),
                 )
@@ -3506,11 +3807,12 @@ class MainActivity : Activity() {
         val host = phonePersonalItemsHost ?: return
         if (!phoneUi() || !(isFavorites() || isHistory())) return
         val all = personalRows(tab)
+        val total = personalRowsAll(tab).size
         val query = personalSearch.trim()
         val visible =
             if (query.isBlank()) all
             else all.filter { it.title.contains(query, ignoreCase = true) || it.tags.contains(query, ignoreCase = true) }
-        personalCountLabel?.text = personalTitle(tab, all.size)
+        personalCountLabel?.text = personalTitle(tab, total)
         host.removeAllViews()
         when {
             visible.isEmpty() -> phonePersonalEmpty(host, tab, query)
@@ -3528,51 +3830,223 @@ class MainActivity : Activity() {
     }
 
     /** 手机追剧 / 最近观看页头部，对齐官方的搜索胶囊 + 本机 / 红果分段。 */
-    private fun phonePersonalHeader(parent: LinearLayout, tab: Int) {
-        val count = personalRows(tab).size
-        val titleRow = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(8)) }
-        personalCountLabel =
-            text(personalTitle(tab, count), 23f).apply {
-                setTypeface(null, Typeface.BOLD)
+    private fun phoneReservationHeader(parent: LinearLayout) {
+        val state = cloudAccount.reservationState(reservationOnline)
+        val count = state.rows.size
+        val titleRow =
+            row().apply {
                 gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(16), dp(16), dp(8))
             }
-        if (tab == 4) {
-            titleRow.addView(
+        titleRow.addView(
+            TextView(this).apply {
+                text = "‹"
+                textSize = UiType.snap(22f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "返回"
+                setOnClickListener { switchTab(3) }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(12) },
+        )
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(text("云预约", 22f).apply { setTypeface(null, Typeface.BOLD) })
+        heading.addView(text(" · $count", 13f, muted).apply { setPadding(dp(3), dp(4), 0, 0) })
+        titleRow.addView(heading, lp(0, -2).apply { weight = 1f })
+        titleRow.addView(
+            TextView(this).apply {
+                text = "↻"
+                textSize = UiType.snap(20f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "刷新预约"
+                setOnClickListener {
+                    if (cloudAccount.signedIn) {
+                        cloudAccount.refreshReservations()
+                        main.postDelayed({ showCatalog() }, 900)
+                    } else cloudAccount.show()
+                }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(10) },
+        )
+        titleRow.addView(
+            TextView(this).apply {
+                text = "⋯"
+                textSize = UiType.snap(21f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "管理预约"
+                setOnClickListener {
+                    val rows = cloudAccount.reservationState(reservationOnline).rows
+                    if (rows.isEmpty()) {
+                        Toast.makeText(this@MainActivity, "当前没有可管理的预约", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    tvTools.choose(
+                        "选择要取消的预约",
+                        rows.map { it.series.title },
+                        this,
+                        { index ->
+                            val row = rows[index]
+                            tvTools.confirm(
+                                "取消云预约",
+                                "将从红果账号中取消《${row.series.title}》的预约。",
+                                this,
+                            ) {
+                                cloudAccount.cancelReservation(row.series.id) {
+                                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_SHORT).show()
+                                    showCatalog()
+                                }
+                            }
+                        },
+                        "关闭",
+                    ) {}
+                }
+            },
+            lp(dp(40), dp(40)),
+        )
+        parent.addView(titleRow, lp(-1, -2))
+
+        val status =
+            when {
+                !cloudAccount.signedIn -> "登录红果账号后可查看官方云预约"
+                state.loaded -> "${cloudAccount.accountLabel} · ${state.rows.size} 部 · 最近读取 20 部"
+                else -> "${cloudAccount.accountLabel} · ${state.message}"
+            }
+        parent.addView(
+            text(status, 12f, muted).apply {
+                maxLines = 2
+                setPadding(dp(18), 0, dp(16), dp(6))
+            },
+            lp(-1, -2),
+        )
+
+        val filters = row().apply { setPadding(dp(16), dp(4), dp(16), dp(8)) }
+        listOf(true to "已上线", false to "待上线").forEach { (online, label) ->
+            val selected = reservationOnline == online
+            filters.addView(
                 TextView(this).apply {
-                    text = "‹"
-                    textSize = UiType.snap(22f)
-                    setTextColor(TvStyle.text)
+                    text = "$label · ${cloudAccount.reservationState(online).rows.size}"
+                    textSize = UiType.snap(13.5f)
+                    setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (selected) TvStyle.text else muted)
                     gravity = Gravity.CENTER
-                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, border = TvStyle.outline, radius = 22)
+                    setPadding(0, dp(8), dp(24), dp(8))
                     isClickable = true
-                    contentDescription = "返回"
-                    setOnClickListener { switchTab(0) }
-                },
-                lp(dp(44), dp(44)).apply { rightMargin = dp(12) },
-            )
-        }
-        titleRow.addView(personalCountLabel, lp(0, -2).apply { weight = 1f })
-        if (tab != 4) {
-            titleRow.addView(
-                TextView(this).apply {
-                    text = "↻"
-                    textSize = UiType.snap(20f)
-                    setTextColor(TvStyle.text)
-                    gravity = Gravity.CENTER
-                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, border = TvStyle.outline, radius = 22)
-                    isClickable = true
-                    contentDescription = "刷新"
                     setOnClickListener {
-                        if (personalCloudSelected() && cloudAccount.signedIn) {
-                            refreshAccountSection()
-                        } else {
-                            showCatalog()
-                        }
+                        reservationOnline = online
+                        page = 1
+                        catalogFocus = ""
+                        showCatalog()
                     }
                 },
-                lp(dp(44), dp(44)),
+                lp(-2, dp(38)),
             )
         }
+        parent.addView(filters, lp(-1, -2))
+
+        val actions = row().apply { setPadding(dp(16), 0, dp(16), dp(6)) }
+        actions.addView(
+            TextView(this).apply {
+                text = if (cloudAccount.signedIn) "刷新预约" else "登录红果"
+                textSize = UiType.snap(12.5f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(9), dp(16), dp(9))
+                background = TvStyle.glass(this@MainActivity, radius = 18)
+                isClickable = true
+                setOnClickListener {
+                    if (cloudAccount.signedIn) {
+                        cloudAccount.refreshReservations()
+                        main.postDelayed({ showCatalog() }, 900)
+                    } else cloudAccount.show()
+                }
+            },
+            lp(-2, -2).apply { rightMargin = dp(10) },
+        )
+        actions.addView(
+            TextView(this).apply {
+                text = "去发现页预约"
+                textSize = UiType.snap(12.5f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(9), dp(16), dp(9))
+                background = TvStyle.glass(this@MainActivity, radius = 18)
+                isClickable = true
+                setOnClickListener { switchTab(0) }
+            },
+            lp(-2, -2),
+        )
+        parent.addView(actions, lp(-1, -2))
+    }
+
+    private fun phonePersonalHeader(parent: LinearLayout, tab: Int) {
+        if (tab == 5) {
+            phoneReservationHeader(parent)
+            return
+        }
+        val count = personalRowsAll(tab).size
+        val titleRow = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(8)) }
+        personalCountLabel =
+            text(personalTitle(tab, count), 1f, muted).apply { visibility = View.GONE }
+        titleRow.addView(
+            TextView(this).apply {
+                text = "‹"
+                textSize = UiType.snap(22f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "返回"
+                setOnClickListener { switchTab(0) }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(12) },
+        )
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(
+            text(if (tab == 4) "最近观看" else "追剧", 22f).apply {
+                setTypeface(null, Typeface.BOLD)
+            },
+        )
+        heading.addView(
+            text(" · $count", 13f, muted).apply { setPadding(dp(3), dp(4), 0, 0) },
+        )
+        titleRow.addView(heading, lp(0, -2).apply { weight = 1f })
+        titleRow.addView(
+            TextView(this).apply {
+                text = "↻"
+                textSize = UiType.snap(20f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "刷新"
+                setOnClickListener {
+                    if (personalCloudSelected() && cloudAccount.signedIn) refreshAccountSection()
+                    else showCatalog()
+                }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(10) },
+        )
+        titleRow.addView(
+            TextView(this).apply {
+                text = "⋯"
+                textSize = UiType.snap(21f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "更多"
+                setOnClickListener { phonePersonalMore(tab, this) }
+            },
+            lp(dp(40), dp(40)),
+        )
         parent.addView(titleRow, lp(-1, -2))
 
         // 搜索 + 本机 / 红果来源分段放在同一行，避免占掉整行高度。
@@ -3594,16 +4068,17 @@ class MainActivity : Activity() {
             row().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = 22)
-                setPadding(dp(12), 0, dp(8), 0)
+                setPadding(dp(14), 0, dp(8), 0)
                 isClickable = true
                 setOnClickListener { openKeyboard() }
             }
         searchBox.addView(
             ImageView(this).apply {
-                setImageDrawable(TvGlyph(7, dp(18), muted))
+                setImageDrawable(TvGlyph(7, dp(19), muted))
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
-            lp(dp(18), dp(18)),
+            lp(dp(19), dp(19)),
         )
         search =
             EditText(this).apply {
@@ -3620,8 +4095,10 @@ class MainActivity : Activity() {
                 background = null
                 setSingleLine(true)
                 isFocusableInTouchMode = true
+                gravity = Gravity.CENTER_VERTICAL
+                includeFontPadding = false
                 setOnClickListener { openKeyboard() }
-                setPadding(dp(8), 0, 0, 0)
+                setPadding(dp(10), 0, 0, 0)
                 imeOptions = EditorInfo.IME_ACTION_SEARCH
                 addTextChangedListener(
                     object : TextWatcher {
@@ -3682,6 +4159,48 @@ class MainActivity : Activity() {
         segmentCell("红果", true, personalCloudSelected())
         tools.addView(segment, lp(dp(112), dp(44)))
         parent.addView(tools, lp(-1, -2))
+        if (tab == 3) {
+            val filterRow = row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(2), dp(16), dp(4))
+            }
+            val filterViews = mutableListOf<TextView>()
+            fun paintFilters() {
+                filterViews.forEach { view ->
+                    val selected = view.text.toString() == personalFilter
+                    view.setTextColor(if (selected) TvStyle.text else muted)
+                    view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                }
+            }
+            listOf("全部", "想看", "在看", "有更新").forEach { label ->
+                val chip = TextView(this).apply {
+                    text = label
+                    textSize = UiType.snap(13.5f)
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(8), dp(24), dp(8))
+                    isClickable = true
+                    setOnClickListener {
+                        personalFilter = label
+                        paintFilters()
+                        refreshPersonalItems()
+                    }
+                }
+                filterViews += chip
+                filterRow.addView(chip, lp(-2, dp(38)))
+            }
+            filterRow.addView(View(this), lp(0, dp(1)).apply { weight = 1f })
+            val reservationCount = cloudAccount.reservationState(false).rows.size
+            filterRow.addView(
+                text("☁ 云预约 · $reservationCount", 11.5f, muted).apply {
+                    setPadding(dp(8), dp(9), 0, dp(9))
+                    isClickable = true
+                    setOnClickListener { switchTab(5) }
+                },
+                lp(-2, -2),
+            )
+            paintFilters()
+            parent.addView(filterRow, lp(-1, -2))
+        }
 
         fun actionChip(label: String, action: () -> Unit): TextView =
             TextView(this).apply {
@@ -4180,7 +4699,7 @@ class MainActivity : Activity() {
 
     private fun updateSyncEntryChip() {
         val chip = syncEntryChip ?: return
-        if (!::deviceConsole.isInitialized || !phoneUi() || screen != "catalog" || (tab != 0 && tab != 4) || !deviceConsole.homeEntryEnabled()) {
+        if (!::deviceConsole.isInitialized || !phoneUi() || screen != "catalog" || collection != null || (tab != 0 && tab != 4) || !deviceConsole.homeEntryEnabled()) {
             chip.visibility = View.GONE
             return
         }
@@ -4956,24 +5475,258 @@ class MainActivity : Activity() {
         webDavSync(null, restoreOnly = false, onChanged = { if (tab == 4) showCatalog(load = true) }, quiet = true)
     }
 
-    private fun settings(parent: LinearLayout) {
+    /** 手机设置首页：参考版的「分组卡片 + 彩色圆图标 + 标题/副标题/箭头」。 */
+    private fun phoneSettingsRoot(parent: LinearLayout) {
+        val header = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        header.addView(
+            TextView(this).apply {
+                text = "‹"
+                textSize = UiType.snap(22f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "返回"
+                setOnClickListener { switchTab(0) }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(12) },
+        )
+        header.addView(
+            text("设置", 22f).apply { setTypeface(null, Typeface.BOLD) },
+            lp(0, -2).apply { weight = 1f },
+        )
+        header.addView(
+            TextView(this).apply {
+                text = "⋯"
+                textSize = UiType.snap(21f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "更多"
+                setOnClickListener {
+                    tvTools.info(
+                        "设置",
+                        "所有设置立即生效，并随本机备份一起保存。\n当前版本：${BuildConfig.VERSION_NAME}",
+                        this,
+                    )
+                }
+            },
+            lp(dp(40), dp(40)),
+        )
+        parent.addView(header, lp(-1, -2))
+
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false }
+        val list = column().apply { setPadding(dp(16), dp(6), dp(16), dp(104)) }
+        scroll.addView(list, lp(-1, -2))
+        parent.addView(scroll, lp(-1, 0).apply { weight = 1f })
+
+        fun openSection(index: Int) {
+            phoneSettingsDetail = index
+            settingsPositions[index] = 0
+            showCatalog()
+        }
+
+        fun sectionLabel(label: String) {
+            list.addView(
+                text(label, 11.5f, muted).apply {
+                    letterSpacing = .04f
+                    setPadding(dp(6), dp(16), dp(6), dp(7))
+                },
+            )
+        }
+
+        fun group(rows: List<Pair<String, () -> Unit>>) {
+            val card = column().apply {
+                background = TvStyle.glass(this@MainActivity, radius = 16)
+            }
+            rows.forEachIndexed { index, (label, action) ->
+                val parts = label.split("｜", limit = 2)
+                val title = parts[0]
+                val subtitle = parts.getOrElse(1) { "" }
+                val tint =
+                    when {
+                        title.contains("设备") || title.contains("互联") -> Color.rgb(139, 92, 246)
+                        title.contains("WebDAV") || title.contains("同步") -> Color.rgb(59, 130, 246)
+                        title.contains("站源") -> Color.rgb(107, 114, 128)
+                        title.contains("红果") -> Color.rgb(249, 115, 22)
+                        title.contains("网络") -> Color.rgb(245, 158, 11)
+                        title.contains("播放") -> Color.rgb(239, 68, 68)
+                        title.contains("下载") -> Color.rgb(34, 197, 94)
+                        title.contains("界面") || title.contains("外观") -> Color.rgb(59, 130, 246)
+                        title.contains("统计") -> Color.rgb(168, 85, 247)
+                        title.contains("数据") -> Color.rgb(59, 130, 246)
+                        title.contains("更新") -> Color.rgb(244, 63, 94)
+                        else -> Color.rgb(113, 113, 122)
+                    }
+                val glyph =
+                    when {
+                        title.contains("设备") -> "⌁"
+                        title.contains("WebDAV") -> "☁"
+                        title.contains("同步") -> "⇅"
+                        title.contains("站源") -> "▤"
+                        title.contains("红果") -> "●"
+                        title.contains("网络") -> "◎"
+                        title.contains("播放") -> "▶"
+                        title.contains("下载") -> "↓"
+                        title.contains("界面") || title.contains("外观") -> "▧"
+                        title.contains("统计") -> "◔"
+                        title.contains("数据") -> "⇄"
+                        title.contains("更新") -> "↻"
+                        else -> "ⓘ"
+                    }
+                val row = row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(12), dp(12), dp(12))
+                    minimumHeight = dp(72)
+                    isClickable = true
+                    contentDescription = title
+                    setOnClickListener { action() }
+                }
+                row.addView(
+                    TextView(this).apply {
+                        text = glyph
+                        textSize = UiType.snap(17f)
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        background = TvStyle.shape(this@MainActivity, tint, radius = 17)
+                    },
+                    lp(dp(36), dp(36)).apply { rightMargin = dp(12) },
+                )
+                val textColumn = column().apply { gravity = Gravity.CENTER_VERTICAL }
+                textColumn.addView(
+                    text(title, 15.5f).apply { setTypeface(null, Typeface.BOLD) },
+                )
+                if (subtitle.isNotBlank()) {
+                    textColumn.addView(
+                        text(subtitle, 11.5f, muted).apply {
+                            maxLines = 2
+                            ellipsize = TextUtils.TruncateAt.END
+                            setPadding(0, dp(3), 0, 0)
+                        },
+                    )
+                }
+                row.addView(textColumn, lp(0, -2).apply { weight = 1f })
+                row.addView(text("›", 18f, muted), lp(-2, -2))
+                card.addView(row, lp(-1, -2))
+                if (index != rows.lastIndex) {
+                    card.addView(
+                        View(this).apply { setBackgroundColor(Color.argb(40, 255, 255, 255)) },
+                        lp(-1, dp(1)).apply { leftMargin = dp(62) },
+                    )
+                }
+            }
+            list.addView(card, lp(-1, -2))
+        }
+
+        sectionLabel("设备与同步")
+        group(
+            listOf(
+                "设备互联｜局域网自动同步追剧与推送播放" to { deviceConsole.show(0) },
+                "WebDAV 同步｜用网盘同步，不在同一局域网也能用" to { showWebDavConfig(parent, {}) },
+                "追剧同步｜查看本机与电视的同步状态" to { deviceConsole.show(1) },
+            ),
+        )
+        sectionLabel("内容与站源")
+        group(
+            listOf(
+                "站源管理｜独立更新、连接与播放检测" to { openSection(4) },
+                "红果账号｜扫码登录后看官方历史、收藏与预约" to { cloudAccount.show() },
+                "网络与资源｜代理、请求间隔、下载并发与站源" to { openSection(4) },
+            ),
+        )
+        sectionLabel("界面与播放")
+        group(
+            listOf(
+                "播放与画面｜清晰度、倍速、弹幕、画面与解码" to { openSection(0) },
+                "界面与外观｜界面模式、主题、UI 大小与排列" to { openSection(2) },
+                "下载与离线｜下载设置、任务管理与本地空间" to { openSection(1) },
+                "观看统计｜今天、近 7 天看了多久与常看的剧" to { showPhoneViewingStats() },
+            ),
+        )
+        sectionLabel("数据与更新")
+        group(
+            listOf(
+                "数据与同步｜备份恢复、手机遥控、WebDAV 与账号" to { openSection(3) },
+                "内容与更新｜站源更新、协议同步与设备身份" to { openSection(4) },
+                "关于与高级｜版本、软件更新、开源许可" to { openSection(5) },
+            ),
+        )
+    }
+
+    /** 设置二级页标题：返回后仍在设置首页，不会掉回发现页。 */
+    private fun phoneSettingsDetailHeader(parent: LinearLayout, section: Int) {
+        val categories =
+            listOf("播放与画面", "下载与离线", "外观与交互", "数据与同步", "内容与更新", "关于与高级")
+        val header = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            TextView(this).apply {
+                text = "‹"
+                textSize = UiType.snap(22f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "返回设置"
+                setOnClickListener {
+                    phoneSettingsDetail = null
+                    showCatalog()
+                }
+            },
+            lp(dp(40), dp(40)).apply { rightMargin = dp(12) },
+        )
+        header.addView(
+            text(categories.getOrElse(section) { "设置" }, 21f).apply { setTypeface(null, Typeface.BOLD) },
+            lp(0, -2).apply { weight = 1f },
+        )
+        header.addView(
+            TextView(this).apply {
+                text = "⋯"
+                textSize = UiType.snap(21f)
+                setTextColor(TvStyle.text)
+                gravity = Gravity.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = 20)
+                isClickable = true
+                contentDescription = "设置说明"
+                setOnClickListener {
+                    tvTools.info(
+                        "设置说明",
+                        "这里的修改立即生效。返回上一级可继续调整其他项目。",
+                        this,
+                    )
+                }
+            },
+            lp(dp(40), dp(40)),
+        )
+        parent.addView(header, lp(-1, -2).apply { bottomMargin = dp(6) })
+    }
+
+    private fun settings(parent: LinearLayout, phoneSection: Int? = null) {
         val phone = phoneUi()
+        if (phone && phoneSection == null) {
+            phoneSettingsRoot(parent)
+            return
+        }
         if (!phone) parent.addView(Space(this), lp(1, dp(20)))
         val layout = if (phone) column() else row().apply { gravity = Gravity.TOP }
         parent.addView(layout, lp(-1, 0).apply { weight = 1f })
         val sidebar = column()
         if (phone) {
-            // 手机设置：两类一行的四宫格，替代原来需要横向滑动的胶囊条。
-            sidebar.setPadding(dp(16), dp(10), dp(16), dp(6))
+            sidebar.setPadding(dp(16), dp(8), dp(16), dp(4))
             layout.addView(sidebar, lp(-1, -2))
-            phoneAccountCard(layout)
+            phoneSettingsDetailHeader(sidebar, phoneSection ?: 0)
         } else {
             layout.addView(sidebar, lp(dp(170), -1).apply { rightMargin = dp(22) })
         }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false }
         val content = column().apply {
-            setPadding(dp(if (phone) 16 else 20), dp(14), dp(if (phone) 16 else 20), dp(if (phone) 112 else 14))
-            background = TvVisual.panel(this@MainActivity)
+            setPadding(dp(if (phone) 16 else 20), dp(if (phone) 6 else 14), dp(if (phone) 16 else 20), dp(if (phone) 112 else 14))
+            if (!phone) background = TvVisual.panel(this@MainActivity)
         }
         scroll.addView(content, android.widget.FrameLayout.LayoutParams(-1, -2))
         // 竖排时权重作用在高度上，不能再把宽度写成 0。
@@ -5037,46 +5790,26 @@ class MainActivity : Activity() {
             )
         }
         lateinit var render: (Int) -> Unit
-        var phoneGridRow: LinearLayout? = null
-        val buttons = categories.mapIndexed { index, title ->
-            button(title, onClick = {
-                if (settingsGroup != index) render(index)
-                settingsRows.getOrNull(settingsPositions[index].coerceAtMost(settingsRows.lastIndex))?.requestFocus()
-            }).apply {
-                tag = "settings-category-$index"
-                minHeight = dp(56)
-                gravity = Gravity.CENTER
-                textSize = UiType.LABEL
-                setPadding(
-                    dp(if (phone) 10 else 22),
-                    dp(if (phone) 10 else 10),
-                    dp(if (phone) 10 else 12),
-                    dp(if (phone) 10 else 10),
-                )
-                if (phone) {
-                    if (index % 2 == 0) {
-                        phoneGridRow = row().apply { setPadding(0, 0, 0, dp(8)) }
-                        sidebar.addView(phoneGridRow, lp(-1, -2))
-                    }
-                    phoneGridRow?.addView(
-                        this,
-                        LinearLayout.LayoutParams(0, dp(62), 1f).apply {
-                            if (index % 2 == 0) rightMargin = dp(8)
-                        },
-                    )
-                } else {
+        val buttons =
+            if (phone) emptyList()
+            else categories.mapIndexed { index, title ->
+                button(title, onClick = {
+                    if (settingsGroup != index) render(index)
+                    settingsRows.getOrNull(settingsPositions[index].coerceAtMost(settingsRows.lastIndex))?.requestFocus()
+                }).apply {
+                    tag = "settings-category-$index"
+                    minHeight = dp(56)
+                    gravity = Gravity.CENTER
+                    textSize = UiType.LABEL
+                    setPadding(dp(22), dp(10), dp(12), dp(10))
                     sidebar.addView(this, lp(-1, -2).apply { bottomMargin = dp(8) })
-                }
-                setOnFocusChangeListener { _, focused ->
-                    if (focused) render(index)
-                    if (phone) paintPhoneSettingsChips()
-                    else {
+                    setOnFocusChangeListener { _, focused ->
+                        if (focused) render(index)
                         background = TvVisual.row(this@MainActivity, focused, settingsGroup == index, category = true)
                         setTextColor(if (focused || settingsGroup == index) TvVisual.focusedValue else muted)
                     }
                 }
             }
-        }
         settingsSidebar = buttons
         paintPhoneSettingsChips()
         render = { index ->
@@ -5086,8 +5819,10 @@ class MainActivity : Activity() {
             content.removeAllViews()
             scroll.scrollTo(0, 0)
             val heading = categories[index]
-            content.addView(text(heading, 20f).apply { setTypeface(null, Typeface.BOLD) })
-            content.addView(View(this).apply { setBackgroundColor(TvStyle.outline) }, lp(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(10) })
+            if (!phone) {
+                content.addView(text(heading, 20f).apply { setTypeface(null, Typeface.BOLD) })
+                content.addView(View(this).apply { setBackgroundColor(TvStyle.outline) }, lp(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(10) })
+            }
             when (index) {
                 0 -> {
                     section("播放偏好")
@@ -5508,34 +6243,34 @@ class MainActivity : Activity() {
                 }
             }
             settingsRows = entries.toList()
-            settingsRows.forEachIndexed { position, view ->
-                view.nextFocusLeftId = buttons[index].id
-                view.nextFocusRightId = view.id
-                view.nextFocusUpId = settingsRows.getOrNull(position - 1)?.id ?: nav[tab].id
-                view.nextFocusDownId = settingsRows.getOrNull(position + 1)?.id ?: view.id
-                val paint = view.onFocusChangeListener
-                view.setOnFocusChangeListener { target, focused ->
-                    paint?.onFocusChange(target, focused)
-                    if (focused) settingsPositions[index] = position
+            if (!phone) {
+                settingsRows.forEachIndexed { position, view ->
+                    view.nextFocusLeftId = buttons[index].id
+                    view.nextFocusRightId = view.id
+                    view.nextFocusUpId = settingsRows.getOrNull(position - 1)?.id ?: nav[tab].id
+                    view.nextFocusDownId = settingsRows.getOrNull(position + 1)?.id ?: view.id
+                    val paint = view.onFocusChangeListener
+                    view.setOnFocusChangeListener { target, focused ->
+                        paint?.onFocusChange(target, focused)
+                        if (focused) settingsPositions[index] = position
+                    }
                 }
-            }
-            buttons.forEachIndexed { category, view ->
-                view.nextFocusRightId = settingsRows[settingsPositions[index].coerceAtMost(settingsRows.lastIndex)].id
-                view.nextFocusUpId = buttons.getOrNull(category - 1)?.id ?: nav[tab].id
-                view.nextFocusDownId = buttons.getOrNull(category + 1)?.id ?: view.id
-                if (!phone) {
+                buttons.forEachIndexed { category, view ->
+                    view.nextFocusRightId = settingsRows[settingsPositions[index].coerceAtMost(settingsRows.lastIndex)].id
+                    view.nextFocusUpId = buttons.getOrNull(category - 1)?.id ?: nav[tab].id
+                    view.nextFocusDownId = buttons.getOrNull(category + 1)?.id ?: view.id
                     view.background = TvVisual.row(this@MainActivity, view.hasFocus(), category == index, category = true)
                     view.setTextColor(if (view.hasFocus() || category == index) TvVisual.focusedValue else muted)
                 }
+                nav.forEach { it.nextFocusDownId = buttons[index].id }
             }
-            nav.forEach { it.nextFocusDownId = buttons[index].id }
-            if (phone) paintPhoneSettingsChips()
         }
-        render(settingsGroup)
+        render(if (phone) (phoneSection ?: 0) else settingsGroup)
         paintPhoneSettingsChips()
-        if (!phone)
+        if (!phone) {
             parent.addView(text("↑↓ 选择  ·  → 进入选项  ·  ← 返回分类  ·  返回：分类 / 顶部导航", 12f, Color.rgb(112, 122, 140)).apply { setPadding(0, dp(12), 0, 0) })
-        settingsRows.getOrNull(settingsPositions[settingsGroup].coerceAtMost(settingsRows.lastIndex))?.requestFocus()
+            settingsRows.getOrNull(settingsPositions[settingsGroup].coerceAtMost(settingsRows.lastIndex))?.requestFocus()
+        }
     }
 
     private fun saveSearchDraft() {
@@ -9500,24 +10235,37 @@ class MainActivity : Activity() {
                     textSize = UiType.snap(20f)
                     setTextColor(TvStyle.text)
                     gravity = Gravity.CENTER
-                    background =
-                        TvStyle.shape(
-                            this@MainActivity,
-                            TvStyle.surface,
-                            TvStyle.outline,
-                            20,
-                        )
+                    background = TvStyle.glass(this@MainActivity, radius = 20)
                     isClickable = true
                     contentDescription = "返回"
                     setOnClickListener { goBack() }
                 }
             coverFrame.addView(
                 back,
-                FrameLayout.LayoutParams(dp(44), dp(44)).apply {
+                FrameLayout.LayoutParams(dp(40), dp(40)).apply {
                     gravity = Gravity.TOP or Gravity.START
                     leftMargin = dp(14)
                     topMargin =
                         if (phoneUi()) statusBarInset() + dp(8) else dp(14)
+                },
+            )
+            val more =
+                TextView(this).apply {
+                    text = "⋯"
+                    textSize = UiType.snap(20f)
+                    setTextColor(TvStyle.text)
+                    gravity = Gravity.CENTER
+                    background = TvStyle.glass(this@MainActivity, radius = 20)
+                    isClickable = true
+                    contentDescription = "更多操作"
+                    setOnClickListener { quickActions(data.series, this) }
+                }
+            coverFrame.addView(
+                more,
+                FrameLayout.LayoutParams(dp(40), dp(40)).apply {
+                    gravity = Gravity.TOP or Gravity.END
+                    rightMargin = dp(14)
+                    topMargin = if (phoneUi()) statusBarInset() + dp(8) else dp(14)
                 },
             )
             hero.addView(info, lp(-1, -2))
@@ -9537,7 +10285,16 @@ class MainActivity : Activity() {
             }
         )
         info.addView(
-            text("${data.episodes.size} 集  ·  ${data.series.tags}", 13f, TvStyle.muted).apply {
+            text(
+                listOf(
+                    data.series.tags,
+                    "全 ${data.episodes.size} 集",
+                    data.series.badge.takeIf { it.contains("完结") }.orEmpty(),
+                    "红果",
+                ).filter { it.isNotBlank() }.joinToString("  ·  "),
+                13f,
+                TvStyle.muted,
+            ).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(8), 0, dp(8))
@@ -9606,15 +10363,28 @@ class MainActivity : Activity() {
                 playEpisode(if (watched) 0 else target.index, if (watched) 0 else target.position)
             }
         if (phone) {
-            // 和播放器保持同一套视觉：白色主操作胶囊 + 深色半透明次操作胶囊。
+            // 参考版：白色主播放胶囊 + 右侧独立圆形下载。
+            actions.gravity = Gravity.CENTER_VERTICAL
             play.background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = 26)
             play.setTextColor(Color.rgb(13, 16, 22))
             play.setTypeface(null, Typeface.BOLD)
             play.textSize = UiType.snap(16f)
             play.gravity = Gravity.CENTER
-            play.setPadding(dp(30), dp(14), dp(30), dp(14))
-            play.minWidth = dp(220)
-            play.layoutParams = LinearLayout.LayoutParams(-1, -2)
+            play.setPadding(dp(24), 0, dp(24), 0)
+            play.minWidth = 0
+            play.layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+            val download =
+                TextView(this).apply {
+                    text = "↓"
+                    textSize = UiType.snap(19f)
+                    setTextColor(TvStyle.text)
+                    gravity = Gravity.CENTER
+                    background = TvStyle.glass(this@MainActivity, radius = 26)
+                    isClickable = true
+                    contentDescription = "下载"
+                    setOnClickListener { openDownloadPicker(data.series) }
+                }
+            actions.addView(download, lp(dp(52), dp(52)).apply { leftMargin = dp(10) })
             synopsis.setOnClickListener {
                 val previousScroll = scroll.scrollY
                 synopsisExpanded = !synopsisExpanded
@@ -9632,49 +10402,44 @@ class MainActivity : Activity() {
             actions.removeView(detailComments)
             val actionGrid = row().apply {
                 gravity = Gravity.CENTER
-                background = TvStyle.shape(
-                    this@MainActivity,
-                    Color.argb(204, 24, 30, 38),
-                    Color.argb(46, 255, 255, 255),
-                    radius = 26,
-                )
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setPadding(0, dp(16), 0, 0)
             }
-            info.addView(actionGrid, lp(-1, -2).apply { topMargin = dp(14) })
+            info.addView(actionGrid, lp(-1, -2))
             fun actionButton(glyph: String, label: String, onClick: () -> Unit): TextView {
-                val cell = row().apply {
-                    gravity = Gravity.CENTER
+                val cell = column().apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
                     isClickable = true
-                    setPadding(dp(8), dp(9), dp(8), dp(9))
+                    setPadding(0, dp(2), 0, dp(2))
                     setOnClickListener { onClick() }
                     contentDescription = label
                 }
                 val button =
                     TextView(this@MainActivity).apply {
                         text = glyph
-                        textSize = UiType.TITLE
+                        textSize = UiType.snap(21f)
                         gravity = Gravity.CENTER
                         includeFontPadding = false
                         setTextColor(Color.WHITE)
+                        background = TvStyle.glass(this@MainActivity, radius = 25)
                         isClickable = false
                         isFocusable = false
                     }
-                cell.addView(button, lp(dp(28), dp(28)))
+                cell.addView(button, lp(dp(50), dp(50)))
                 cell.addView(
-                    text(label, UiType.META, Color.rgb(230, 234, 240)).apply {
+                    text(label, 11f, muted).apply {
                         gravity = Gravity.CENTER
-                        setPadding(dp(6), 0, 0, 0)
+                        setPadding(0, dp(7), 0, 0)
                     }
                 )
                 actionGrid.addView(cell, lp(0, -2).apply { weight = 1f })
                 return button
             }
             val followButton =
-                actionButton(if (detailFollowActive(data.series.id)) "✓" else "＋", "追") {
+                actionButton(if (detailFollowActive(data.series.id)) "✓" else "＋", "追剧") {
                     toggleFollowEverywhere(data.series, accountFavoriteButton)
                 }
             accountFavoriteButton = followButton
-            val allSeasons = actionButton("☰", "查全季") {
+            val allSeasons = actionButton("☰", "查看全集") {
                 seasonAnchor?.let { anchor ->
                     scroll.post { scroll.smoothScrollTo(0, anchor.top) }
                 }
@@ -9683,11 +10448,11 @@ class MainActivity : Activity() {
                 actionButton("▤", "剧评") {
                     social.showComments(detailComments, startInReviews = true)
                 }
-            val download =
-                actionButton("↓", "下载") {
-                    openDownloadPicker(data.series)
+            val related =
+                actionButton("◎", "相关") {
+                    scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
                 }
-            secondaryActions = listOf(followButton, allSeasons, comments, download)
+            secondaryActions = listOf(followButton, allSeasons, comments, related)
         } else {
             val secondary = row().apply { setPadding(0, dp(8), 0, 0) }
             info.addView(secondary)
@@ -11757,6 +12522,13 @@ class MainActivity : Activity() {
     }
 
     private fun requestPlayback(play: Boolean) {
+        if (play && Build.VERSION.SDK_INT >= 33 && !notificationPermissionAsked &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionAsked = true
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9102)
+        }
         requestedAutoplay = play
         pausedForLifecycle = !play
         playIntentBeforePip = play
@@ -11807,8 +12579,12 @@ class MainActivity : Activity() {
         showHud()
     }
 
-    private fun skipEpisode(direction: Int, pressedAt: Long = android.os.SystemClock.uptimeMillis()) {
-        if (!foreground || screen != "player" || playerModalOpen() || episodePanel != null) return
+    private fun skipEpisode(
+        direction: Int,
+        pressedAt: Long = android.os.SystemClock.uptimeMillis(),
+        allowBackground: Boolean = false,
+    ) {
+        if ((!foreground && !allowBackground) || screen != "player" || playerModalOpen() || episodePanel != null) return
         val data = detail ?: return
         // A queued key may predate the automatic transition already delivered on the main thread.
         val base = pendingEpisodeTarget ?: if (
@@ -11827,7 +12603,7 @@ class MainActivity : Activity() {
         val switch = Runnable {
             pendingEpisodeSwitch = null
             pendingEpisodeTarget = null
-            if (foreground && screen == "player" && generation == ticket && detail === data) {
+            if ((foreground || allowBackground) && screen == "player" && generation == ticket && detail === data) {
                 if (target != episodeIndex) playEpisode(target)
                 else {
                     if (panel) showPanel() else updatePlaybackText()
@@ -11840,8 +12616,8 @@ class MainActivity : Activity() {
     }
 
     private fun syncMediaSession() {
-        if ((!foreground && !inPip()) || screen != "player") {
-            mediaSession.deactivate()
+        if (screen != "player") {
+            if (foreground || inPip()) mediaSession.deactivate()
             return
         }
         val data = detail ?: return
@@ -11858,7 +12634,7 @@ class MainActivity : Activity() {
                 p.isPlaying -> android.media.session.PlaybackState.STATE_PLAYING
                 else -> android.media.session.PlaybackState.STATE_PAUSED
             }
-        mediaSession.update(
+        if (foreground || inPip()) mediaSession.update(
             data.series.title,
             episodeIndex,
             p?.duration?.coerceAtLeast(0) ?: 0,
@@ -11868,6 +12644,19 @@ class MainActivity : Activity() {
             episodeIndex > 0,
             episodeIndex < data.episodes.lastIndex,
         )
+        if (!playError && p != null) {
+            PlaybackKeepAliveService.start(this)
+            PlaybackKeepAliveService.update(
+                data.series.title,
+                episodeIndex,
+                p.duration.coerceAtLeast(0),
+                currentPosition(),
+                state == android.media.session.PlaybackState.STATE_PLAYING ||
+                    state == android.media.session.PlaybackState.STATE_BUFFERING,
+                episodeIndex > 0,
+                episodeIndex < data.episodes.lastIndex,
+            )
+        }
     }
 
     private fun stopForSleep() {
@@ -13039,6 +13828,7 @@ class MainActivity : Activity() {
         relayStopAsync()
         cancelEpisodeSwitch()
         mediaSession.deactivate()
+        PlaybackKeepAliveService.stop(this)
         tvTools.close()
         val wasForeground = foreground
         foreground = false
@@ -13109,6 +13899,11 @@ class MainActivity : Activity() {
             return
         }
         if (screen == "catalog" && tab == 6) {
+            if (phoneUi() && phoneSettingsDetail != null) {
+                phoneSettingsDetail = null
+                showCatalog()
+                return
+            }
             if (settingsRows.any { it.hasFocus() }) { settingsSidebar.getOrNull(settingsGroup)?.requestFocus(); return }
             if (settingsSidebar.any { it.hasFocus() }) { nav[6].requestFocus(); return }
         }
@@ -13413,6 +14208,9 @@ class MainActivity : Activity() {
         cancelNextSeason()
         searchSuggestions?.cancel()
         val pip = pipRequested || pipActive || (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)
+        val keepPlaying =
+            !pip && screen == "player" && player != null &&
+                (player?.playWhenReady == true) && !playError && !sleepStopped
         social.foreground(pip)
         updater.pause()
         homeFeed?.pause()
@@ -13422,13 +14220,20 @@ class MainActivity : Activity() {
         cancelRecovery()
         cancelPrefetch()
         if (!pip) mediaSession.deactivate()
-        if (!pip) sleepTimer.cancel()
+        if (!pip && !keepPlaying) sleepTimer.cancel()
         favoriteMonitor.stop()
         detailAutoplay = false
         if (!pip) {
-            requestedAutoplay = false
-            pausedForLifecycle = true
-            player?.pause()
+            if (keepPlaying) {
+                // 锁屏 / 息屏 / 退到后台：播放器继续跑，交给前台服务保活并展示锁屏控制。
+                pausedForLifecycle = false
+                PlaybackKeepAliveService.start(this)
+            } else {
+                requestedAutoplay = false
+                pausedForLifecycle = true
+                player?.pause()
+                PlaybackKeepAliveService.stop(this)
+            }
         }
         saveProgress()
         library.flush()
@@ -13443,6 +14248,14 @@ class MainActivity : Activity() {
                 startPosition = currentPosition()
                 saveProgress()
             }
+            library.flush()
+            super.onStop()
+            return
+        }
+        if (screen == "player" && player != null && player?.playWhenReady == true && !pausedForLifecycle && !sleepStopped) {
+            // 后台播放由前台服务保活：不释放解码器、不切换页面，回到前台可无缝继续。
+            startPosition = currentPosition()
+            saveProgress()
             library.flush()
             super.onStop()
             return
@@ -13491,6 +14304,12 @@ class MainActivity : Activity() {
         updater.destroy()
         saveProgress()
         cloudAccount.destroy()
+        PlaybackControlBus.onPlay = null
+        PlaybackControlBus.onPause = null
+        PlaybackControlBus.onToggle = null
+        PlaybackControlBus.onNext = null
+        PlaybackControlBus.onPrevious = null
+        PlaybackControlBus.onStop = null
         releasePlayer()
         library.close()
         artwork.close()

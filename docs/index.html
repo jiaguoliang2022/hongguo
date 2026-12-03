@@ -57,13 +57,13 @@ a.dl:hover{border-color:rgba(148,163,184,.38);background:rgba(255,255,255,.07)}
       <div><h1>唐三果</h1><p class="sub">短剧客户端 · APK 下载</p></div>
     </div>
     <div class="badge"><span class="dot"></span><span id="status">当前最新版</span></div>
-    <div class="version"><span class="ver" id="version">4.6.181</span><span class="size" id="size">9.3 MB</span></div>
-    <p class="notes" id="notes">GitHub 纯净更新版 · 三路加速 · 断点续传</p>
+    <div class="version"><span class="ver" id="version">4.6.184</span><span class="size" id="size">9.4 MB</span></div>
+    <p class="notes" id="notes">云预约 · 锁屏后台播放 · UI 细化 · 三路加速</p>
     <div class="section-title">选择下载线路 <span>失败可换下一条</span></div>
     <div class="btns" id="buttons"></div>
     <div class="meta">
       <div class="k">SHA-256 校验</div>
-      <div class="v" id="sha">3d262eb2fa70cc861a1c4f0ab6f70ce46ec67744266e9b216483c3fb1317c31b</div>
+      <div class="v" id="sha">84f3372495212e93e5c6719f4582910c251eedbdc43dceaeb2eeaff15e267084</div>
       <button class="copy" id="copy">复制校验值</button>
     </div>
     <p class="tip">安装提示：下载后如果手机提示“未知来源”，请在系统设置中允许浏览器或文件管理器安装应用。APK 与旧版使用同一签名，可直接覆盖安装。</p>
@@ -73,15 +73,15 @@ a.dl:hover{border-color:rgba(148,163,184,.38);background:rgba(255,255,255,.07)}
 <script>
 const MANIFEST = "./update.json";
 const DEFAULT = {
-  version: "4.6.181",
-  size: 9731952,
-  sha: "3d262eb2fa70cc861a1c4f0ab6f70ce46ec67744266e9b216483c3fb1317c31b",
-  notes: "GitHub 纯净更新版 · 三路加速 · 断点续传",
+  version: "4.6.184",
+  size: 9754279,
+  sha: "84f3372495212e93e5c6719f4582910c251eedbdc43dceaeb2eeaff15e267084",
+  notes: "云预约 · 锁屏后台播放 · UI 细化 · 三路加速",
   urls: [
-    "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
-    "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
-    "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
-    "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk"
+    "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
+    "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
+    "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
+    "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk"
   ]
 };
 function fmt(bytes){return (bytes/1048576).toFixed(1)+" MB"}

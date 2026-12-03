@@ -18,7 +18,7 @@ object TvStyle {
             Palette(id, label, it[0], it[1], it[2], it[3], it[4], it[5], it[6])
         }
     val themes = listOf(
-        palette("dark", "经典黑", "#100E0F", "#1B1919", "#2A2726", "#FF5A44", "#F7F4F1", "#A9A29D", "#3A3532"),
+        palette("dark", "经典黑", "#090A0D", "#15161A", "#212228", "#FF5A44", "#F7F7FA", "#9698A2", "#2B2D34"),
         palette("light", "纯净白", "#F3F5F8", "#FFFFFF", "#E1E7F0", "#B83226", "#172033", "#526078", "#BCC6D5"),
         palette("sand", "暖米色", "#F4EFE5", "#FFFBF2", "#E8DDC9", "#984020", "#332A20", "#6D604E", "#C7B89D"),
         palette("forest", "森林绿", "#101E1A", "#192D26", "#2A4539", "#88D5A7", "#EFF8F1", "#AAC1B2", "#4B6858"),
@@ -62,6 +62,25 @@ object TvStyle {
     val outline get() = current.outline
     val isLight: Boolean get() = Color.luminance(background) > .55f
     const val POSTER_ASPECT = .7f
+
+    /** 深色液态玻璃：半透明底 + 细描边，避免整块纯黑显得死板。 */
+    fun glass(
+        context: Context,
+        radius: Int = 24,
+        strong: Boolean = false,
+        light: Boolean = false,
+    ) = GradientDrawable().apply {
+        setColor(
+            if (light) Color.argb(240, 244, 244, 247)
+            else if (strong) Color.argb(248, 24, 25, 30)
+            else Color.argb(224, 19, 20, 24)
+        )
+        cornerRadius = radius * context.resources.displayMetrics.density
+        setStroke(
+            maxOf(1, (1 * context.resources.displayMetrics.density).toInt()),
+            if (light) Color.argb(26, 0, 0, 0) else Color.argb(44, 255, 255, 255),
+        )
+    }
 
     fun shape(context: Context, color: Int, border: Int = Color.TRANSPARENT, radius: Int = 10) =
         GradientDrawable().apply {

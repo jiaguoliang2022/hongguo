@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50001,
-  "versionName": "4.6.181",
+  "versionCode": 50004,
+  "versionName": "4.6.184",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.6.181：单一通用 APK，手机 64 位与电视 32 位盒子共用；更新地址改为 gh-proxy 优先，保留 GitHub 直连、ghfast、ghproxy 兜底；版本号 50001。",
+  "notes": "4.6.184：云预约独立页；锁屏/息屏后台播放，锁屏提供上一集、暂停播放、下一集；手机端分类页、海报网格、底栏、搜索与设置页按短剧之家深色液态玻璃风格细化。",
   "apk": {
-    "name": "santangguo-4.6.181.apk",
-    "size": 9731952,
-    "sha256": "3d262eb2fa70cc861a1c4f0ab6f70ce46ec67744266e9b216483c3fb1317c31b",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
+    "name": "santangguo-4.6.184.apk",
+    "size": 9754279,
+    "sha256": "84f3372495212e93e5c6719f4582910c251eedbdc43dceaeb2eeaff15e267084",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk"
     ]
   }
 }

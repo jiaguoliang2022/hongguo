@@ -2,6 +2,7 @@
 package com.hongguotv.nativeapp
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.view.KeyEvent
 import android.view.View
@@ -27,21 +28,23 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
         9 to "手机遥控",
         6 to "设置",
     )
-    /** 手机底栏对齐官方：发现 / 追剧 / 最近观看 / 设置 + 搜索。 */
-    private val phoneDestinations = listOf(0 to "发现", 3 to "追剧", 4 to "最近", 6 to "设置", 7 to "搜索")
+    /** 手机底栏对齐参考：发现 / 追剧 / 最近观看 / 设置 + 独立搜索圆钮。 */
+    private val phoneDestinations = listOf(0 to "发现", 3 to "追剧", 4 to "最近观看", 6 to "设置")
     private val buttons = linkedMapOf<Int, TextView>()
+    private lateinit var searchButton: TextView
     private var remembered: View? = null
     private var selectedDestination = 0
 
     /** 内容页按 tab 号取导航项；手机端未上栏的栏目就近映射。 */
     val navigation: List<TextView>
         get() = (0..9).map { index ->
-            buttons[index] ?: when (index) {
+            when (index) {
+                7 -> buttons[7] ?: buttons.getValue(0)
+                1 -> buttons[7] ?: buttons[3]
                 5 -> buttons[3]
-                7 -> buttons[1]
                 8, 2 -> buttons[0]
                 9 -> buttons[6]
-                else -> buttons[3]
+                else -> buttons[index]
             } ?: buttons[3] ?: buttons.getValue(0)
         }
 
@@ -73,7 +76,6 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private val visibleTabs = (if (phoneLayout) phoneDestinations else destinations).map { it.first }
-
     init {
         val compact = resources.configuration.screenHeightDp < 480
         orientation = VERTICAL
@@ -93,7 +95,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
             0 to "发现", 1 to "找剧", 2 to "排行榜", 3 to "追剧", 4 to "最近观看",
             5 to "预约", 6 to "设置", 7 to "搜索", 8 to "刷一刷", 9 to "扫码",
         )
-        val phoneLabels = mapOf(0 to "发现", 1 to "找剧", 3 to "追剧", 4 to "最近", 6 to "设置", 7 to "搜索")
+        val phoneLabels = mapOf(0 to "发现", 1 to "发现", 3 to "追剧", 4 to "最近观看", 6 to "设置", 7 to "搜索")
         if (!phoneLayout) {
             rail.addView(
                 TextView(context).apply {
@@ -167,23 +169,36 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
         )
         if (phoneLayout) {
             addView(body, LayoutParams(-1, 0, 1f))
-            // 官方式悬浮胶囊底栏：四周留白 + 圆角半透明底。
-            addView(
-                rail,
-                LayoutParams(-1, dp(76)).apply {
-                    leftMargin = dp(16)
-                    rightMargin = dp(16)
-                    bottomMargin = dp(16)
-                },
+            // 参考版底栏：左侧四格玻璃胶囊，右侧独立搜索圆钮。
+            val bottom = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), dp(12))
+            }
+            rail.background = TvStyle.glass(context, radius = 30)
+            rail.setPadding(dp(6), dp(6), dp(6), dp(6))
+            bottom.addView(rail, LayoutParams(0, dp(62), 1f))
+            searchButton =
+                SearchGlyphButton(context, TvGlyph(7, dp(23), TvStyle.muted)).apply {
+                    id = View.generateViewId()
+                    isFocusable = true
+                    isClickable = true
+                    contentDescription = "搜索"
+                    setOnFocusChangeListener { _, _ -> paintNavigation(this) }
+                    setOnClickListener {
+                        if (selectedDestination == 7) restoreContent() else navigate(7)
+                    }
+                }.also {
+                    buttons[7] = it
+                    it.isSelected = selectedDestination == 7
+                    paintNavigation(it)
+                }
+            bottom.addView(
+                searchButton,
+                LayoutParams(dp(62), dp(62)).apply { leftMargin = dp(10) },
             )
-            rail.background =
-                TvStyle.shape(
-                    context,
-                    if (TvStyle.isLight) Color.argb(244, 255, 255, 255) else Color.argb(242, 26, 24, 24),
-                    border = if (TvStyle.isLight) Color.argb(34, 30, 26, 22) else Color.argb(30, 255, 255, 255),
-                    radius = 28,
-                )
-            rail.setPadding(dp(8), dp(8), dp(8), dp(8))
+            addView(bottom, LayoutParams(-1, dp(74)))
+            body.setPadding(0, 0, 0, 0)
             updatePhoneChrome(true)
         } else {
             // 电视横版：顶部悬浮胶囊导航，内容整体下移，不再使用左侧竖栏。
@@ -204,15 +219,22 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
         // 手机底栏：选中项为浅色胶囊 + 深色文字（对齐官方），电视画焦点框。
         if (phoneLayout) {
             val selected = button.isSelected
-            button.background = TvStyle.shape(
-                context,
-                if (selected) TvStyle.text else Color.TRANSPARENT,
-                radius = 18,
-            )
-            val ink = if (selected) TvStyle.background else TvStyle.muted
+            val search = this::searchButton.isInitialized && button === searchButton
+            button.background =
+                if (selected)
+                    TvStyle.shape(
+                        context,
+                        Color.argb(255, 54, 56, 63),
+                        Color.argb(48, 255, 255, 255),
+                        if (search) 31 else 26,
+                    )
+                else if (search) TvStyle.glass(context, radius = 31)
+                else TvStyle.shape(context, Color.TRANSPARENT, radius = 26)
+            val ink = if (selected) TvStyle.text else TvStyle.muted
             button.setTextColor(ink)
             button.typeface = if (selected) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
-            (button.compoundDrawables[0] as? TvGlyph)?.let { it.ink = ink; it.invalidateSelf() }
+            if (button is SearchGlyphButton) button.setGlyphInk(ink)
+            else (button.compoundDrawables[0] as? TvGlyph)?.let { it.ink = ink; it.invalidateSelf() }
             return
         }
         val focused = button.hasFocus()
@@ -245,7 +267,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
     fun select(index: Int) {
         selectedDestination =
             when {
-                index == 5 && phoneLayout -> 4
+                index == 5 && phoneLayout -> 3
                 !phoneLayout && index == 5 -> 3
                 else -> index
             }
@@ -286,7 +308,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val focused = findFocus()
         val focusedTab = buttons.entries.firstOrNull { it.value === focused }?.key ?: -1
-        val position = visibleTabs.indexOf(focusedTab)
+        val position = if (phoneLayout && focusedTab == 7) visibleTabs.size else visibleTabs.indexOf(focusedTab)
         if (position >= 0 && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
             if (event.action == KeyEvent.ACTION_DOWN) {
@@ -294,7 +316,9 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                 val phoneForward = phoneLayout && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
                 when {
                     phoneBack -> buttons[visibleTabs[(position - 1).coerceAtLeast(0)]]?.requestFocus()
-                    phoneForward -> buttons[visibleTabs[(position + 1).coerceAtMost(visibleTabs.lastIndex)]]?.requestFocus()
+                    phoneForward ->
+                        if (position >= visibleTabs.lastIndex) buttons[7]?.requestFocus()
+                        else buttons[visibleTabs[(position + 1).coerceAtMost(visibleTabs.lastIndex)]]?.requestFocus()
                     phoneLayout -> if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) restoreContent()
                     event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ->
                         buttons[visibleTabs[(position - 1).coerceAtLeast(0)]]?.requestFocus()
@@ -339,3 +363,29 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
     }
 }
 
+
+
+/** 只有图标的圆钮：直接按 View 中心绘制，避免 compoundDrawable 被文字行高顶偏。 */
+private class SearchGlyphButton(
+    context: Context,
+    private val glyph: TvGlyph,
+) : TextView(context) {
+    init {
+        text = ""
+        gravity = android.view.Gravity.CENTER
+        includeFontPadding = false
+    }
+
+    fun setGlyphInk(color: Int) {
+        glyph.ink = color
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = glyph
+        val left = (width - d.intrinsicWidth) / 2
+        val top = (height - d.intrinsicHeight) / 2
+        d.setBounds(left, top, left + d.intrinsicWidth, top + d.intrinsicHeight)
+        d.draw(canvas)
+    }
+}

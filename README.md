@@ -6,6 +6,7 @@
 - 源码备份：`source/`
 - 更新清单：每个 Release 的 `update.json`
 - APK 与源码包：每个 Release 的附件
+- 当前版本：`4.6.184 / 50004`
 
 ## 每次发布的附件
 
