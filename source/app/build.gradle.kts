@@ -28,16 +28,13 @@ android {
         if (!legacyAudio) minSdk = 23
         buildConfigField("boolean", "LEGACY_AUDIO", legacyAudio.toString())
         targetSdk = 36
-        versionCode = System.getenv("HONGGUOTV_VERSION_CODE")?.toInt() ?: 50000
-        versionName = System.getenv("HONGGUOTV_VERSION_NAME") ?: "4.6.180"
+        versionCode = System.getenv("HONGGUOTV_VERSION_CODE")?.toInt() ?: 50001
+        versionName = System.getenv("HONGGUOTV_VERSION_NAME") ?: "4.6.181"
     }
-    // Publish explicit ARM installer choices plus a universal updater fallback.
+    // 单一通用 APK：手机 64 位与电视 32 位盒子共用，不再拆分 ABI。
     splits {
         abi {
-            isEnable = !legacyAudio
-            reset()
-            include("armeabi-v7a", "arm64-v8a")
-            isUniversalApk = true
+            isEnable = false
         }
     }
     buildFeatures { buildConfig = true }

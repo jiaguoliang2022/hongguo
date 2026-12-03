@@ -1,25 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50000,
-  "versionName": "4.6.180",
-  "minSdk": 21,
-  "channel": "stable",
-  "publishedAt": "2026-12-03T16:22:35.737867+00:00",
-  "apk": {
-    "name": "santangguo-4.6.180.apk",
-    "size": 9731988,
-    "sha256": "8edb0e9f23d0def435b69b4e066c8b9e0042e23f8c9112df2caeb2a176bb81cc",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
-    "mirrors": [
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk"
-    ]
-  },
-  "notes": "4.6.180：GitHub 纯净更新版；仅走 jiaguoliang2022/hongguo Releases，接入 ghfast.top、gh-proxy.com、ghproxy.net 三路加速，失败自动换路，最后 GitHub 直连；版本号重新起算，versionCode 50000。",
-  "notesUrl": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/notes-4.6.180.txt",
-  "rollout": 100,
+  "versionCode": 50001,
+  "versionName": "4.6.181",
+  "minSdk": 23,
   "mandatory": false,
-  "revokedVersionCodes": []
+  "rollout": 100,
+  "notes": "4.6.181：单一通用 APK，手机 64 位与电视 32 位盒子共用；更新地址改为 gh-proxy 优先，保留 GitHub 直连、ghfast、ghproxy 兜底；版本号 50001。",
+  "apk": {
+    "name": "santangguo-4.6.181.apk",
+    "size": 9731952,
+    "sha256": "3d262eb2fa70cc861a1c4f0ab6f70ce46ec67744266e9b216483c3fb1317c31b",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
+    "mirrors": [
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk"
+    ]
+  }
 }

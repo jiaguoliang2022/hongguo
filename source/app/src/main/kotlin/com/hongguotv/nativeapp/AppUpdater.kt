@@ -155,7 +155,7 @@ class AppUpdater(
         body.addView(statusView)
         body.addView(
             TextView(activity).apply {
-                text = "更新源：GitHub Releases（ghfast / gh-proxy / ghproxy 三路加速），不走服务器；一路失败自动换下一路。下载支持断点续传。发现新版后只弹提示，点“立即更新”后才开始下载。"
+                text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器；一路失败自动换下一路。下载支持断点续传。发现新版后只弹提示，点“立即更新”后才开始下载。"
                 textSize = 13f
                 setPadding(0, 0, 0, (10 * dp).toInt())
             }

@@ -13,7 +13,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** 唐三果更新清单：GitHub Releases 为主，唐三果服务器为备，APK 下载支持多加速线路。 */
+/** 唐三果更新清单：只读 GitHub Releases；APK 下载支持 gh-proxy、ghfast、ghproxy 与 GitHub 直连。 */
 data class AppUpdate(
     val versionCode: Long,
     val versionName: String,
@@ -38,12 +38,12 @@ data class AppUpdate(
         const val GITHUB_REPO = "jiaguoliang2022/hongguo"
         const val GITHUB_MANIFEST =
             "https://github.com/jiaguoliang2022/hongguo/releases/latest/download/update.json"
-        val UPDATE_URL = "https://ghfast.top/$GITHUB_MANIFEST"
+        val UPDATE_URL = "https://gh-proxy.com/$GITHUB_MANIFEST"
         val UPDATE_URLS = listOf(
-            "https://ghfast.top/$GITHUB_MANIFEST",
             "https://gh-proxy.com/$GITHUB_MANIFEST",
-            "https://ghproxy.net/$GITHUB_MANIFEST",
             GITHUB_MANIFEST,
+            "https://ghfast.top/$GITHUB_MANIFEST",
+            "https://ghproxy.net/$GITHUB_MANIFEST",
         )
         val UPDATE_HOSTS = setOf(
             "github.com",
@@ -169,7 +169,7 @@ interface AppUpdateSource : java.io.Closeable {
     fun cancel()
 }
 
-/** 只允许访问 GitHub、三个加速节点和唐三果服务器；下载仍以 SHA-256 与签名二次校验。 */
+/** 只允许访问 GitHub 与三个加速节点；下载仍以 SHA-256 与签名二次校验。 */
 class AppUpdateRepository internal constructor(
     private val http: OkHttpClient,
     private val sdk: Int = 21,
