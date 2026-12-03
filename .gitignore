@@ -1,0 +1,13 @@
+# 本地签名与构建配置，绝不提交
+keystore/
+keystore.properties
+local.properties
+*.jks
+*.keystore
+
+# 构建产物与缓存
+build/
+app/build/
+.gradle/
+.kotlin/
+*.log
