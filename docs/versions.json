@@ -86,6 +86,18 @@
       "sha256": "977d161443c62447872375e10540db216d7a66a190bc8a01ac62305dfdadb42e",
       "apk": "santangguo-4.6.193.apk",
       "source": "santangguo-4.6.193-source.zip"
+    },
+    {
+      "versionName": "4.7.0",
+      "versionCode": 50020,
+      "tag": "tangsanguo-4.7.0",
+      "publishedAt": "2026-12-04",
+      "badge": "液态玻璃 + MPV 内核",
+      "notes": "暗夜玻璃 UI · 双架构 MPV 内核 · 播放中弹幕开关修复",
+      "size": 33943153,
+      "sha256": "17ecc66c8279a7693457e9ebb0b57df352bbc95666468b68a76bf2a87873aa9e",
+      "apk": "santangguo-4.7.0.apk",
+      "source": "santangguo-4.7.0-source.zip"
     }
   ]
 }

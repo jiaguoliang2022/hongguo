@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50013,
-  "versionName": "4.6.193",
+  "versionCode": 50020,
+  "versionName": "4.7.0",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.6.193：手机首页“追剧同步”改为顶部圆形按钮，不再遮挡第三张剧卡标题；电视找剧页筛选头固定并加不透明底，向下浏览时上一排海报残片不再透出；保留顶层返回直接退出、设置子页逐级返回与播放器边缘手势返回。",
+  "notes": "4.7.0：暗夜玻璃 UI 与珊瑚选中态；设置分组重排；接入双架构 MPV 内核（失败兜底 + 自检）；修复播放中弹幕开关即时失效；详情/播放页视觉统一。",
   "apk": {
-    "name": "santangguo-4.6.193.apk",
-    "size": 9764966,
-    "sha256": "977d161443c62447872375e10540db216d7a66a190bc8a01ac62305dfdadb42e",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193.apk",
+    "name": "santangguo-4.7.0.apk",
+    "size": 33943153,
+    "sha256": "17ecc66c8279a7693457e9ebb0b57df352bbc95666468b68a76bf2a87873aa9e",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.0/santangguo-4.7.0.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.0/santangguo-4.7.0.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.0/santangguo-4.7.0.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.0/santangguo-4.7.0.apk"
     ]
   }
 }
