@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.ts.TsExtractor
 import com.hongguotv.core.RemoteVideo
 
 /** Identify disposable samples so the video renderer can catch up before decoding them. */
@@ -18,10 +19,15 @@ import com.hongguotv.core.RemoteVideo
 internal fun playbackSourceFactory(dataSource: DataSource.Factory) =
     ProgressiveMediaSource.Factory(
         dataSource,
-        DefaultExtractorsFactory().setMp4ExtractorFlags(
-            Mp4Extractor.FLAG_READ_WITHIN_GOP_SAMPLE_DEPENDENCIES or
-                Mp4Extractor.FLAG_READ_WITHIN_GOP_SAMPLE_DEPENDENCIES_H265
-        ),
+        DefaultExtractorsFactory()
+            .setMp4ExtractorFlags(
+                Mp4Extractor.FLAG_READ_WITHIN_GOP_SAMPLE_DEPENDENCIES or
+                    Mp4Extractor.FLAG_READ_WITHIN_GOP_SAMPLE_DEPENDENCIES_H265
+            )
+            // 短剧的 TS 常见时间戳错乱/长时间无 PTS：把时间戳搜索窗口从默认 1MB 放大到 6MB，
+            // 让解析器多扫几兆再判失败，明显减少“解析失败但换个播放器能播”的情况。
+            .setTsExtractorTimestampSearchBytes(6 * 1024 * 1024)
+            .setTsExtractorFlags(TsExtractor.FLAG_EMIT_RAW_SUBTITLE_DATA),
     )
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

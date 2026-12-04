@@ -91,6 +91,10 @@ internal class PhoneConsole(
         start(anchor, true)
     }
 
+    /** 电视端展示连接状态用：当前遥控地址与服务是否在跑。 */
+    val linkUrl: String? get() = session?.let { address }
+    val linkRunning: Boolean get() = session != null
+
     /** 电视前台时静默开启控制服务，手机可自动发现；不弹二维码。 */
     fun startSilently() {
         enabled = true

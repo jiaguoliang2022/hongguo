@@ -24,7 +24,8 @@ class EpisodePanel(
     private val openDownloads: () -> Unit = {},
     private val playLocal: (Int) -> Unit = {},
 ) {
-    private var group = current / 20
+    private val pageSize = EpisodePages.size(activity)
+    private var group = current / pageSize
     private var host: LinearLayout? = null
     private lateinit var anchor: View
     private var tab = 0
@@ -119,7 +120,7 @@ class EpisodePanel(
         downPaths.forEach { (view, _) -> view.nextFocusDownId = selector.groupButtons[group].id }
         viewHost.addView(page, LinearLayout.LayoutParams(-1, -2))
         if (focusGroup) selector.groupButtons[group].requestFocus()
-        else (selector.episodes.getOrNull(current - group * 20) ?: selector.jump).requestFocus()
+        else (selector.episodes.getOrNull(current - group * pageSize) ?: selector.jump).requestFocus()
     }
 
     private fun renderDownloads() {

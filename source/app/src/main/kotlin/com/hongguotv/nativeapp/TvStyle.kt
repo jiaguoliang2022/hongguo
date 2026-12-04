@@ -17,9 +17,9 @@ object TvStyle {
         colors.map { Color.parseColor(it) }.let {
             Palette(id, label, it[0], it[1], it[2], it[3], it[4], it[5], it[6])
         }
-    // 只保留两套：纯黑夜 + 米黄日间。其余配色全部删除，避免维护多套对比度。
+    // 只保留两套：暗夜玻璃 + 米黄日间。暗夜色板取自原版规格：暖黑底 + 卡面 + 珊瑚橙。
     val themes = listOf(
-        palette("night", "纯黑", "#000000", "#181818", "#242424", "#FF7761", "#FFFFFF", "#B4B5BE", "#1AFFFFFF"),
+        palette("night", "暗夜玻璃", "#12100F", "#1A1715", "#241F1C", "#FF6A4A", "#F5F1EC", "#A39A92", "#1CFFFFFF"),
         palette("cream", "米黄", "#F5EFE2", "#FFFDF8", "#EADFCA", "#A94D2C", "#2B2118", "#6D5F4E", "#22000000"),
     )
     private const val PREF = "appearance"
@@ -33,7 +33,7 @@ object TvStyle {
         (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_NO
     fun load(context: Context) {
-        val mode = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(MODE_KEY, MODE_AUTO).orEmpty()
+        val mode = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(MODE_KEY, "night").orEmpty()
         followsSystem = mode == MODE_AUTO || mode.isBlank()
         current = when (mode) {
             "night" -> themes[0]
@@ -72,14 +72,15 @@ object TvStyle {
 
     /** 主色上的文字/图标，统一白色。 */
     val onAccent: Int get() = Color.WHITE
-    /** 选中胶囊/集数底色：固定正红，不随主题变成棕红。 */
-    val selection: Int get() = Color.parseColor("#E60012")
+    /** 选中胶囊/集数底色：暗夜玻璃用珊瑚橙，米黄保留原鲜红，避免两套色板串色。 */
+    val selection: Int
+        get() = if (current.id == "night") accent else Color.parseColor("#E60012")
     val isLight: Boolean get() = Color.luminance(background) > .55f
 
     const val RADIUS_S = 8
     const val RADIUS_M = 12
-    const val RADIUS_L = 16
-    const val RADIUS_XL = 24
+    const val RADIUS_L = 18
+    const val RADIUS_XL = 22
     const val RADIUS_FULL = 999
 
     const val PAD_PHONE = 20
@@ -89,24 +90,15 @@ object TvStyle {
     /** 全站唯一海报比例：3:4。 */
     const val POSTER_ASPECT = .75f
 
-    /** 深色液态玻璃：半透明底 + 细描边，避免整块纯黑显得死板。 */
+    /** 液态玻璃：半透明底 + 四边吸光 + 顶部内高光 + 1px 描边（见 GlassDrawable）。 */
     fun glass(
         context: Context,
         radius: Int = RADIUS_XL,
         strong: Boolean = false,
         light: Boolean = false,
-    ) = GradientDrawable().apply {
-        // 玻璃控件必须跟随主题：米黄主题不能继续画深色玻璃，否则按钮会一直是黑的。
-        val lightSurface = light || isLight
-        setColor(
-            if (lightSurface) Color.argb(if (strong) 248 else 230, 255, 253, 247)
-            else Color.argb(if (strong) 242 else 224, 24, 24, 24)
-        )
-        cornerRadius = radius * context.resources.displayMetrics.density
-        setStroke(
-            maxOf(1, (1 * context.resources.displayMetrics.density).toInt()),
-            if (lightSurface) Color.argb(34, 60, 45, 28) else Color.argb(26, 255, 255, 255),
-        )
+    ): GlassDrawable {
+        val d = context.resources.displayMetrics.density
+        return GlassDrawable(radius * d, dark = !(light || isLight), strong = strong, density = d)
     }
 
     fun shape(context: Context, color: Int, border: Int = Color.TRANSPARENT, radius: Int = RADIUS_M) =

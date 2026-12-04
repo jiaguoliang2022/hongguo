@@ -29,6 +29,12 @@ internal fun playbackVideoInfo(quality: String, format: Format?, decoder: Active
         }
         val codecLabel = listOfNotNull(codec, format.codecs?.takeIf(String::isNotBlank)).joinToString(" · ")
         if (codecLabel.isNotEmpty()) appendLine("视频编码 $codecLabel")
+        // 码率是最直观的“这条流到底清不清楚”指标，和别的客户端对比时看这个，不看眼睛。
+        if (format.bitrate > 0) {
+            val mbps = format.bitrate / 1_000_000.0
+            appendLine(String.format(java.util.Locale.US, "实际码率 %.2f Mbps", mbps))
+        }
+        if (format.frameRate > 0f) appendLine(String.format(java.util.Locale.US, "帧率 %.0f fps", format.frameRate))
     }
     append(if (decoder == null) "解码器 尚未初始化" else "解码器 ${decoder.typeLabel} · ${decoder.name}")
 }
@@ -39,7 +45,9 @@ internal class PlaybackDiagnostics(private val screen: String) : AnalyticsListen
     @Volatile var videoDecoder: ActiveVideoDecoder? = null
 
     private fun record(event: EventTime, message: String) {
-        Log.i("HGPlayback", "$screen tMs=${event.realtimeMs} item=${event.currentWindowIndex} posMs=${event.currentPlaybackPositionMs} bufferedMs=${event.totalBufferedDurationMs} $message")
+        val line = "$screen tMs=${event.realtimeMs} item=${event.currentWindowIndex} posMs=${event.currentPlaybackPositionMs} bufferedMs=${event.totalBufferedDurationMs} $message"
+        Log.i("HGPlayback", line)
+        DebugLog.add("播放", line)
     }
 
     override fun onDroppedVideoFrames(eventTime: EventTime, droppedFrames: Int, elapsedMs: Long) =

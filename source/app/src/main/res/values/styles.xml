@@ -11,6 +11,14 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+    <style name="MpvTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
     <style name="TvDialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#FF7844</item>
         <item name="android:windowBackground">@drawable/tv_dialog_surface</item>
@@ -21,5 +29,10 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorBackground">#202B3B</item>
         <item name="android:colorForeground">#F2F4F8</item>
+    </style>
+
+    <style name="DanmakuDrawerAnimation">
+        <item name="android:windowEnterAnimation">@anim/danmaku_drawer_in</item>
+        <item name="android:windowExitAnimation">@anim/danmaku_drawer_out</item>
     </style>
 </resources>

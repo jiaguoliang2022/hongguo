@@ -34,11 +34,13 @@ internal data class ViewingPreferences(
     val showPlayerSpeed: Boolean = false,
     val showPlayerClock: Boolean = false,
     /** 控制条无操作后自动收起的秒数。 */
-    val playerAutoHideSeconds: Int = 6,
+    val playerAutoHideSeconds: Int = 5,
     /** 无缝连播：自动换集/跨季时不弹控制条、不播提示。 */
     val seamlessPlayback: Boolean = true,
     /** 遥控器无操作 5 秒后自动收起控制条。 */
     val autoHideControls: Boolean = true,
+    /** 画质增强档位；默认“清晰增强”，可在播放设置里关掉。 */
+    val videoEnhance: VideoEnhanceMode = VideoEnhanceMode.CLEAR,
 ) {
     fun initialTab(): Int = startupPage
     companion object {
@@ -62,9 +64,10 @@ internal data class ViewingPreferences(
                 values["showPlayerEpisode"] as? Boolean ?: false,
                 values["showPlayerSpeed"] as? Boolean ?: false,
                 values["showPlayerClock"] as? Boolean ?: false,
-                number("playerAutoHideSeconds", 2..20, 6),
+                number("playerAutoHideSeconds", 2..20, 5),
                 values["seamlessPlayback"] as? Boolean ?: true,
                 values["autoHideControls"] as? Boolean ?: true,
+                VideoEnhanceMode.fromPreference(values["videoEnhance"] as? String),
             )
         }
     }

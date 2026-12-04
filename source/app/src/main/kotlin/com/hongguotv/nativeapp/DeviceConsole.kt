@@ -39,6 +39,7 @@ internal class DeviceConsole(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val prefs = activity.getSharedPreferences("device_console", Context.MODE_PRIVATE)
+    private val reservations by lazy { ReservationBook(activity) }
     private var dialog: Dialog? = null
     private var peer: TvPeer? = null
     private var status: JSONObject? = null
@@ -50,6 +51,10 @@ internal class DeviceConsole(
     private var body: LinearLayout? = null
     private var scroll: ScrollView? = null
     private var seeking = false
+    /** 输入框有焦点时暂停整页重绘，否则 1.5 秒一次的状态轮询会把 EditText 重建、键盘被顶掉。 */
+    private var editing = false
+    /** 重绘后恢复用户已经敲进去的字，避免轮询/切页时半句话被清空。 */
+    private var queryDraft = ""
     private var pollToken = 0
     private var foreground = false
     private var autoEnabled = prefs.getBoolean("deviceInterconnect", false)
@@ -199,6 +204,8 @@ internal class DeviceConsole(
             setDimAmount(0f)
             setGravity(Gravity.TOP)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED)
         }
         d.setOnDismissListener {
             if (!autoEnabled) {
@@ -245,7 +252,7 @@ internal class DeviceConsole(
 
     private fun render() {
         val body = body ?: return
-        if (seeking) return
+        if (seeking || editing) return
         val keep = scroll?.scrollY ?: 0
         body.removeAllViews()
         if (tab == 0) renderControl(body) else renderSync(body)
@@ -278,6 +285,33 @@ internal class DeviceConsole(
             })
         }
         body.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+
+        // 小智入口做成一整条显眼按钮：遥控面板里原来只有「语音/打字找剧」，用户不知道那背后是 AI。
+        val aiEntry =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                background =
+                    TvStyle.shape(
+                        activity,
+                        Color.rgb(240, 82, 69),
+                        Color.argb(90, 255, 255, 255),
+                        16,
+                    )
+                isClickable = true
+                setOnClickListener {
+                    dialog?.dismiss()
+                    activity.showAiFinder()
+                }
+                addView(
+                    text("✦ 小智 AI 找剧", 17f, Color.WHITE).apply { typeface = TvType.strong },
+                )
+                addView(
+                    text("说一句「找重生复仇的」，或打一句话，手机上聊、电视上直接播", 12.5f, Color.argb(235, 255, 255, 255))
+                        .apply { setPadding(0, dp(5), 0, 0) },
+                )
+            }
+        body.addView(aiEntry, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
         val card = card()
         if (connected) {
@@ -339,6 +373,136 @@ internal class DeviceConsole(
         transport.addView(transportButton("↷", "快进 15 秒", "forward"))
         transport.addView(transportButton("⏭", "下一集", "next"))
         body.addView(transport)
+
+        sectionTitle(body, "方向与确认 · 等同遥控器")
+        fun padKey(value: String, label: String, widthDp: Int = 56): TextView =
+            text(label, 16f, if (connected) TvStyle.text else TvStyle.muted).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                contentDescription = label
+                background = TvStyle.shape(activity, TvStyle.surface, radius = 12)
+                setOnClickListener { if (connected) command("key", JSONObject().put("value", value)) }
+            }
+        fun padRow(cells: List<View?>) {
+            val row = row().apply { gravity = Gravity.CENTER }
+            cells.forEach { cell ->
+                if (cell == null) {
+                    row.addView(
+                        android.view.View(activity),
+                        LinearLayout.LayoutParams(dp(56), dp(44)).apply { leftMargin = dp(3); rightMargin = dp(3) },
+                    )
+                } else {
+                    row.addView(
+                        cell,
+                        LinearLayout.LayoutParams(dp(56), dp(44)).apply { leftMargin = dp(3); rightMargin = dp(3) },
+                    )
+                }
+            }
+            body.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        padRow(listOf(null, padKey("up", "▲"), null))
+        padRow(listOf(padKey("left", "◀"), padKey("ok", "确定"), padKey("right", "▶")))
+        padRow(listOf(null, padKey("down", "▼"), null))
+        val navKeys = row().apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(6)) }
+        listOf("back" to "返回", "menu" to "菜单", "home" to "桌面").forEach { (key, label) ->
+            navKeys.addView(
+                text(label, 13f, TvStyle.text).apply {
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    background = TvStyle.shape(activity, TvStyle.surface, radius = TvStyle.RADIUS_FULL)
+                    setOnClickListener { if (connected) command("key", JSONObject().put("value", key)) }
+                },
+                LinearLayout.LayoutParams(0, dp(38), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) },
+            )
+        }
+        body.addView(navKeys, LinearLayout.LayoutParams(-1, -2))
+        val volumeKeys = row().apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8)) }
+        listOf(-1 to "音量 −", 1 to "音量 ＋").forEach { (step, label) ->
+            volumeKeys.addView(
+                text(label, 13f, TvStyle.text).apply {
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    background = TvStyle.shape(activity, TvStyle.surface, radius = TvStyle.RADIUS_FULL)
+                    setOnClickListener { if (connected) command("volume", JSONObject().put("value", step)) }
+                },
+                LinearLayout.LayoutParams(0, dp(38), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) },
+            )
+        }
+        body.addView(volumeKeys, LinearLayout.LayoutParams(-1, -2))
+
+        sectionTitle(body, "语音 / 打字找剧")
+        val queryRow = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        val input =
+            android.widget.EditText(activity).apply {
+                hint = "输入剧名，电视直接搜"
+                setSingleLine(true)
+                textSize = 14f
+                setTextColor(TvStyle.text)
+                setHintTextColor(TvStyle.muted)
+                setPadding(dp(12), 0, dp(12), 0)
+                background = TvStyle.shape(activity, TvStyle.surface, radius = 12)
+                setText(queryDraft)
+                if (queryDraft.isNotEmpty()) setSelection(queryDraft.length)
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        queryDraft = s?.toString().orEmpty()
+                    }
+                    override fun afterTextChanged(s: android.text.Editable?) = Unit
+                })
+                setOnFocusChangeListener { _, focused ->
+                    editing = focused
+                    // 收起键盘后恢复轮询；延迟一拍，避免和输入法的收起动画抢焦点。
+                    if (!focused) main.postDelayed({ if (!editing) render() }, 260)
+                }
+            }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                val q = input.text?.toString()?.trim().orEmpty()
+                if (q.isNotBlank()) {
+                    command("search", JSONObject().put("value", q))
+                    queryDraft = ""
+                    input.setText("")
+                }
+                true
+            } else {
+                false
+            }
+        }
+        queryRow.addView(input, LinearLayout.LayoutParams(0, dp(42), 1f))
+        val send =
+            text("发送", 13f, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                background = TvStyle.shape(activity, TvStyle.accent, radius = 12)
+                setOnClickListener {
+                    val q = input.text?.toString()?.trim().orEmpty()
+                    if (q.isBlank()) return@setOnClickListener
+                    command("search", JSONObject().put("value", q))
+                    queryDraft = ""
+                    input.setText("")
+                }
+            }
+        queryRow.addView(send, LinearLayout.LayoutParams(dp(64), dp(42)).apply { leftMargin = dp(6) })
+        val voice =
+            text("🎤 语音", 13f, TvStyle.text).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                background = TvStyle.shape(activity, TvStyle.surface, radius = 12)
+                setOnClickListener {
+                    if (!connected) return@setOnClickListener
+                    input.clearFocus()
+                    activity.startRemoteVoice { spoken ->
+                        command("search", JSONObject().put("value", spoken))
+                    }
+                }
+            }
+        queryRow.addView(voice, LinearLayout.LayoutParams(dp(84), dp(42)).apply { leftMargin = dp(6) })
+        body.addView(queryRow, LinearLayout.LayoutParams(-1, -2))
+        body.addView(
+            text("语音在手机上识别，只把文字发到电视；电视不需要麦克风。", 11.5f, TvStyle.muted)
+                .apply { setPadding(0, dp(5), 0, 0) },
+        )
 
         sectionTitle(body, "选集")
         val episodeCount = connection?.optInt("episodes", 0) ?: 0
@@ -629,6 +793,15 @@ internal class DeviceConsole(
                     return@post
                 }
                 Thread({
+                    // 预约账本随同一次同步走：电视合并后回传，手机再合并一次，两端一致。
+                    runCatching {
+                        val reply = DeviceLink.post(
+                            current.url,
+                            JSONObject().put("action", "reservations").put("data", reservations.export()),
+                        )
+                        val mergedBook = reply?.optString("data").orEmpty()
+                        if (mergedBook.isNotBlank()) reservations.merge(mergedBook)
+                    }
                     val push = DeviceLink.post(
                         current.url,
                         JSONObject()

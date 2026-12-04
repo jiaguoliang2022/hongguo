@@ -39,7 +39,14 @@ data class AppUpdate(
         const val GITHUB_MANIFEST =
             "https://github.com/jiaguoliang2022/hongguo/releases/latest/download/update.json"
         val UPDATE_URL = "https://gh-proxy.com/$GITHUB_MANIFEST"
+        /** GitHub Pages 上的静态清单：raw 域名通常比 Release 资源更稳，放在第一位。 */
+        val RAW_MANIFEST =
+            "https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/update.json"
+        /** GitHub Pages 上的同一个清单：域名稳定，不受 raw/release 抽风影响。 */
+        const val PAGES_MANIFEST = "https://jiaguoliang2022.github.io/hongguo/update.json"
         val UPDATE_URLS = listOf(
+            PAGES_MANIFEST,
+            RAW_MANIFEST,
             "https://gh-proxy.com/$GITHUB_MANIFEST",
             GITHUB_MANIFEST,
             "https://ghfast.top/$GITHUB_MANIFEST",
@@ -53,6 +60,7 @@ data class AppUpdate(
             "ghfast.top",
             "gh-proxy.com",
             "ghproxy.net",
+            "jiaguoliang2022.github.io",
         )
         const val MAX_APK_BYTES = 80L * 1024 * 1024
 
@@ -135,6 +143,7 @@ object UpdateFiles {
             throw IOException("断点位置无效")
         }
         if (startOffset == 0L) partial.delete()
+        var completed = false
         try {
             java.io.FileOutputStream(partial, startOffset > 0L).use { output ->
                 val buffer = ByteArray(32768)
@@ -157,8 +166,10 @@ object UpdateFiles {
             }
             if (!verify(partial, update)) throw IOException("安装包校验未通过，请重新下载")
             if (!partial.renameTo(destination)) throw IOException("无法保存安装包")
+            completed = true
         } finally {
-            partial.delete()
+            // 超时/断网时必须保留 .part，下一次才能 Range 续传；只有成功才删除。
+            if (completed) partial.delete()
         }
     }
 }
@@ -173,11 +184,16 @@ interface AppUpdateSource : java.io.Closeable {
 class AppUpdateRepository internal constructor(
     private val http: OkHttpClient,
     private val sdk: Int = 21,
+    private val preferredHost: () -> String? = { null },
 ) : AppUpdateSource {
-    constructor(sdk: Int = 21) : this(
+    constructor(
+        sdk: Int = 21,
+        preferredHost: () -> String? = { null },
+    ) : this(
         OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
             .callTimeout(30, TimeUnit.MINUTES)
             .followRedirects(true)
             .followSslRedirects(true)
@@ -191,6 +207,7 @@ class AppUpdateRepository internal constructor(
             }
             .build(),
         sdk,
+        preferredHost,
     )
 
     private val cancellation = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -242,19 +259,55 @@ class AppUpdateRepository internal constructor(
 
     private fun cacheBust(url: String): String = url
 
+    /** 手动线路只走用户选中的那一个；返回空集合表示没有匹配，直接失败而不是偷偷换线。 */
+    private fun ordered(urls: List<String>): List<String> {
+        val host = preferredHost()?.takeIf { it.isNotBlank() && it != "auto" } ?: return urls
+        return urls.filter { runCatching { URI(it).host == host }.getOrDefault(false) }
+    }
+
+    /**
+     * 检查更新改成“多线路并发、谁先回用谁”。
+     * 以前是一条条串行试，四条线路各 15 秒，最后只剩一句 timeout；
+     * 现在最慢也只等一个超时时间，而且失败时能说清每条线路到底怎么了。
+     */
     override fun latest(): AppUpdate {
-        var last: Exception? = null
-        for (base in AppUpdate.UPDATE_URLS) {
-            try {
-                return fetch(request(cacheBust(base)), 15, ::readManifest)
-            } catch (e: Exception) {
-                if (e.message?.contains("取消") == true || Thread.currentThread().isInterrupted) {
-                    throw IOException("下载已取消")
-                }
-                last = e
-            }
+        val urls = ordered(AppUpdate.UPDATE_URLS)
+        if (urls.isEmpty()) throw IOException("所选更新线路不可用，请换一条线路")
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(urls.size.coerceAtMost(4)) { r ->
+            Thread(r, "tangsanguo-update-check").apply { isDaemon = true }
         }
-        throw IOException("更新检查失败：${last?.message ?: "网络不可用"}")
+        val winner = java.util.concurrent.atomic.AtomicReference<AppUpdate?>()
+        val errors = java.util.Collections.synchronizedMap(LinkedHashMap<String, String>())
+        val calls = java.util.Collections.synchronizedList(mutableListOf<okhttp3.Call>())
+        try {
+            val latch = java.util.concurrent.CountDownLatch(urls.size)
+            urls.forEach { url ->
+                pool.execute {
+                    try {
+                        if (winner.get() == null && !Thread.currentThread().isInterrupted) {
+                            val call = http.newCall(request(cacheBust(url)))
+                            calls.add(call)
+                            call.timeout().timeout(12, TimeUnit.SECONDS)
+                            call.execute().use { response ->
+                                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                                winner.compareAndSet(null, readManifest(response))
+                            }
+                        }
+                    } catch (e: Exception) {
+                        errors[URI(url).host.orEmpty()] = e.message ?: e.javaClass.simpleName
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+            }
+            latch.await()
+        } finally {
+            calls.forEach { runCatching { it.cancel() } }
+            pool.shutdownNow()
+        }
+        winner.get()?.let { return it }
+        val detail = errors.entries.joinToString("；") { "${it.key} ${it.value}" }
+        throw IOException("更新检查失败：$detail")
     }
 
     override fun download(update: AppUpdate, file: File, progress: (Int) -> Unit) {
@@ -264,15 +317,22 @@ class AppUpdateRepository internal constructor(
             if (partial.renameTo(file)) return
         }
         var last: Exception? = null
-        for (source in update.downloadUrls) {
-            try {
-                downloadFrom(source, update, file, partial, progress)
-                return
-            } catch (e: Exception) {
-                if (e.message?.contains("取消") == true || Thread.currentThread().isInterrupted) {
-                    throw IOException("下载已取消")
+        val sources = ordered(update.downloadUrls)
+        if (sources.isEmpty()) throw IOException("所选更新线路不可用，请换一条线路或改用浏览器下载")
+        for (source in sources) {
+            repeat(2) { attempt ->
+                try {
+                    downloadFrom(source, update, file, partial, progress)
+                    return
+                } catch (e: Exception) {
+                    if (e.message?.contains("取消") == true || Thread.currentThread().isInterrupted) {
+                        throw IOException("下载已取消")
+                    }
+                    last = e
+                    if (attempt == 0 && partial.isFile && partial.length() > 0) {
+                        progress((partial.length() * 100 / update.size).toInt())
+                    }
                 }
-                last = e
             }
         }
         throw IOException("所有下载线路均失败：${last?.message ?: "网络不可用"}")

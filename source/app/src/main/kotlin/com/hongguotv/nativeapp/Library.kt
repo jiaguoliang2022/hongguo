@@ -452,6 +452,14 @@ class Library(context: Context) {
     var videoRotation: Int
         get() = state().settings.rotation
         set(value) { val next = VideoRotation.normalize(value); if (next != videoRotation) { state().settings = state().settings.copy(rotation = next); put("videoRotation", next) } }
+    internal var videoEnhance: VideoEnhanceMode
+        get() = viewing.videoEnhance
+        set(value) {
+            if (value != videoEnhance) {
+                viewing = viewing.copy(videoEnhance = value)
+                put("videoEnhance", value.name)
+            }
+        }
     var alwaysShowProgress: Boolean
         get() = state().settings.alwaysShowProgress
         set(value) { if (value != alwaysShowProgress) { state().settings = state().settings.copy(alwaysShowProgress = value); put("alwaysShowProgress", value) } }

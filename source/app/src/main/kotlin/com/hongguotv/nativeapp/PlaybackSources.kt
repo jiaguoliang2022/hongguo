@@ -36,7 +36,7 @@ internal fun playbackFailureSummary(problem: Throwable): String {
     if (causes.any { it is com.hongguotv.core.PlaybackDeviceRegistrationException })
         return "播放设备注册失败"
     if (causes.any { it is NoPlayableQualityException })
-        return "本集可用档位为 VVC（bytevc2）编码，当前设备无法解码，请换集或换清晰度"
+        return "本集编码（VVC）本机解不了：这一集所有清晰度都是这种编码，换一集试试"
     if (causes.any { it is EmptyPlaybackResponseException }) return "播放服务暂时没有响应"
     causes.filterIsInstance<ContentHttpException>().firstOrNull()?.let {
         return "播放信息请求失败（HTTP ${it.statusCode}）"
@@ -92,6 +92,34 @@ private fun diagnosticProblems(problem: Throwable): Sequence<Throwable> = sequen
         next.suppressed.take(8).forEach { pending.add(it) }
     }
 }
+
+/** 本机是否存在 HEVC 硬件解码器（按名字排除 google/c2.android 软解）。 */
+internal fun hasHardwareHevcDecoder(context: android.content.Context): Boolean =
+    runCatching {
+        android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).codecInfos.any { info ->
+            val name = info.name.lowercase()
+            !info.isEncoder &&
+                info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
+                !name.startsWith("c2.android.") &&
+                !name.startsWith("omx.google.") &&
+                !name.contains("software")
+        }
+    }.getOrDefault(true)
+
+/**
+ * 解码类失败且本机没有 HEVC 硬解时，补一句可操作的提示（借鉴 HGTV 的文案）。
+ * 只对 4001–4004 这几个解码错误码生效，网络/线路故障不掺这句。
+ */
+internal fun hevcSoftwareHint(problem: Throwable, context: android.content.Context): String? =
+    if (hasHardwareHevcDecoder(context))
+        null
+    else
+        diagnosticProblems(problem)
+            .any {
+                it is androidx.media3.common.PlaybackException &&
+                    it.errorCode in 4001..4004
+            }
+            .let { if (it) "本机没有 HEVC 硬解，可在播放设置里切换为软件解码" else null }
 
 internal fun hasEmptyPlaybackModels(problem: Throwable): Boolean =
     diagnosticProblems(problem).any { it is EmptyPlaybackResponseException && it.allPlaybackModelsEmpty }
@@ -213,7 +241,7 @@ private class RecentSourceValidation(
  * 上层不应再进入自动恢复预算；手动重试保留（服务端转码推进后该集供给可能翻转为 bytevc1）。
  */
 internal class NoPlayableQualityException :
-    java.io.IOException("本集可用档位为 VVC（bytevc2）编码，当前设备无法解码，请换集或换清晰度")
+    java.io.IOException("本集编码（VVC）本机解不了：这一集所有清晰度都是这种编码，换一集试试")
 
 /**
  * 试播后移换集：候选集固定为前三集（绝对上限，试播兜底不无限后移），从 start 集起依次尝试，

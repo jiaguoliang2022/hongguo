@@ -52,7 +52,10 @@ class AppUpdater(
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val preferences = activity.getSharedPreferences("app_updates", Activity.MODE_PRIVATE)
-    private val repository = repository ?: AppUpdateRepository(Build.VERSION.SDK_INT)
+    private val repository = repository ?: AppUpdateRepository(
+        Build.VERSION.SDK_INT,
+        { preferences.getString("update_route", "auto") },
+    )
     private val apk = File(activity.cacheDir, "updates/update.apk")
 
     private var task: Future<*>? = null
@@ -82,6 +85,13 @@ class AppUpdater(
     private val ignoredVersion: Long
         get() = preferences.getLong("ignored_version", 0)
 
+    /** 已经为哪个版本弹过窗：每个版本对每个用户只弹一次。 */
+    private val promptedVersion: Long
+        get() = preferences.getLong("prompted_version", 0)
+
+    /** 本次冷启动是否已经查过一次：每次打开 App 都查一遍，保证新版本能被看到。 */
+    private var checkedThisSession = false
+
     private val poll =
         object : Runnable {
             override fun run() {
@@ -92,11 +102,14 @@ class AppUpdater(
                     val lastPrompt = preferences.getLong("last_prompt", 0)
                     when {
                         pending != null && !ready && pending.versionCode != ignoredVersion &&
-                            now - lastPrompt >= 24 * 60 * 60 * 1000L -> showPrompt(pending)
+                            pending.versionCode != promptedVersion -> showPrompt(pending)
                         pending == null || !ready -> {
                             if (auto) {
                                 val last = preferences.getLong("last_check", 0)
-                                if (now < last || now - last >= 6 * 60 * 60 * 1000L) check(silent = true)
+                                if (!checkedThisSession || now < last || now - last >= 60 * 60 * 1000L) {
+                                    checkedThisSession = true
+                                    check(silent = true)
+                                }
                             }
                         }
                     }
@@ -138,6 +151,7 @@ class AppUpdater(
         task?.cancel(true)
         task = null
         repository.cancel()
+        runCatching { UpdateDownloadService.cancel(activity) }
         busy = false
     }
 
@@ -262,6 +276,28 @@ class AppUpdater(
         }
     }
 
+    private val routes =
+        listOf(
+            "auto" to "自动（测速失败再换）",
+            "gh-proxy.com" to "gh-proxy",
+            "github.com" to "GitHub 直连",
+            "ghfast.top" to "ghfast",
+            "ghproxy.net" to "ghproxy.net",
+        )
+
+    private fun routeLabel(): String =
+        routes.firstOrNull { it.first == preferences.getString("update_route", "auto") }?.second
+            ?: routes.first().second
+
+    /** 浏览器下载兜底：软件内线路都被限速时，用户仍可一键交给浏览器。 */
+    private fun openInBrowser(update: AppUpdate) {
+        runCatching {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url)))
+        }.onFailure {
+            showInfo("无法打开浏览器", "请手动复制下载地址：${update.url}")
+        }
+    }
+
     /** 设置页入口：查看当前版本、自动检查开关，或手动检查。 */
     fun show(from: View?) {
         if (!active) return
@@ -283,12 +319,26 @@ class AppUpdater(
         body.addView(statusView)
         body.addView(
             TvTextView(activity).apply {
-                text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器；一路失败自动换下一路。下载支持断点续传。发现新版后只弹提示，点“立即更新”后才开始下载。"
+                text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器。线路可选“自动”或手动锁定；手动模式不会偷偷换线。下载支持断点续传，中断后从已下载位置继续。发现新版后只弹提示，点“立即更新”后才开始下载。"
                 textSize = UiType.BODY
                 setTextColor(TvStyle.muted)
                 includeFontPadding = false
                 setPadding(0, 0, 0, dp(10))
             }
+        )
+        val routeRow =
+            actionButton("更新线路：${routeLabel()}").apply {
+                setOnClickListener {
+                    val current = preferences.getString("update_route", "auto")
+                    val index = routes.indexOfFirst { it.first == current }.coerceAtLeast(0)
+                    val next = routes[(index + 1) % routes.size]
+                    preferences.edit().putString("update_route", next.first).apply()
+                    text = "更新线路：${next.second}"
+                }
+            }
+        body.addView(
+            routeRow,
+            LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(4); bottomMargin = dp(6) },
         )
         body.addView(
             CheckBox(activity).apply {
@@ -356,21 +406,25 @@ class AppUpdater(
     private fun showPrompt(update: AppUpdate) {
         if (!active || !idle()) return
         promptDialog?.dismiss()
-        preferences.edit().putLong("last_prompt", System.currentTimeMillis()).apply()
+        preferences.edit()
+            .putLong("last_prompt", System.currentTimeMillis())
+            .putLong("prompted_version", update.versionCode)
+            .apply()
         val sizeText = "%.1f".format(update.size / 1048576.0)
         val message = buildString {
-            append(update.notes.ifBlank { "发现新版本，是否现在更新？" })
+            append("本次更新内容：\n")
+            append(update.notes.ifBlank { "问题修复与稳定性改进" })
             append("\n\n安装包 ")
             append(sizeText)
-            append(" MB，下载后由系统覆盖安装。")
+            append(" MB，下载后由系统覆盖安装，不影响观看记录。\n")
+            append("点「以后再说」本次不再提示，想更新时去 设置 → 关于与高级 → 版本与更新。")
         }
         val dialog =
             AlertDialog.Builder(activity)
                 .setTitle("发现新版本 ${update.versionName}")
                 .setMessage(message)
                 .setPositiveButton("立即更新", null)
-                .setNeutralButton("稍后", null)
-                .setNegativeButton("忽略此版本", null)
+                .setNegativeButton("以后再说", null)
                 .create()
         styleDialog(dialog)
         promptDialog = dialog
@@ -382,12 +436,13 @@ class AppUpdater(
             dialog.dismiss()
             download(update)
         }
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            preferences.edit().putLong("last_prompt", System.currentTimeMillis()).apply()
-            dialog.dismiss()
-        }
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            preferences.edit().putLong("ignored_version", update.versionCode).apply()
+            // 取消后这个版本不再弹；出现更高的版本会重新提示。
+            preferences.edit()
+                .putLong("ignored_version", update.versionCode)
+                .putLong("prompted_version", update.versionCode)
+                .putLong("last_prompt", System.currentTimeMillis())
+                .apply()
             dialog.dismiss()
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).post {
@@ -416,6 +471,23 @@ class AppUpdater(
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).post {
             if (promptDialog === dialog) dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
+        }
+    }
+
+    private fun showDownloadFailed(message: String, update: AppUpdate) {
+        if (!active) return
+        val dialog =
+            AlertDialog.Builder(activity)
+                .setTitle("下载失败")
+                .setMessage("$message\n\n已下载的部分会保留，下次可继续；如果加速线路一直超时，可直接用浏览器下载。")
+                .setPositiveButton("浏览器下载", null)
+                .setNegativeButton("知道了", null)
+                .create()
+        styleDialog(dialog, 340)
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.dismiss()
+            openInBrowser(update)
         }
     }
 
@@ -474,13 +546,10 @@ class AppUpdater(
                             "已是最新版本 ${BuildConfig.VERSION_NAME}"
                         if (!silent) showInfo("版本与更新", status)
                     }
-                    silent && update.versionCode == ignoredVersion -> {
-                        updateStatus("已忽略 ${update.versionName}，出现更高版本时会再提示")
-                    }
-                    silent && System.currentTimeMillis() - preferences.getLong("last_prompt", 0) < 24 * 60 * 60 * 1000L -> {
+                    silent && (update.versionCode == ignoredVersion || update.versionCode == promptedVersion) -> {
                         available = update
                         ready = false
-                        updateStatus("发现 ${update.versionName}，稍后再提醒")
+                        updateStatus("发现 ${update.versionName}，已提示过本版；可在 设置 → 版本与更新 里手动更新")
                     }
                     else -> {
                         available = update
@@ -584,6 +653,57 @@ class AppUpdater(
         progressBarView = bar
         progressPercentView = percent
         progressDetailView = detail
+        dialog.show()
+        if ((activity as? MainActivity)?.isTouchUi() != true) cancel.requestFocus()
+        // 下载本体放进前台服务：切后台/息屏都继续，进度仍回显在这个弹窗里。
+        val ticket = ++generation
+        busy = true
+        val probe =
+            object : UpdateDownloadHub.Listener {
+                override fun onUpdate(percent: Int) {
+                    main.post {
+                        if (generation == ticket && active) {
+                            val shown = percent.coerceIn(0, 100)
+                            progressBarView?.progress = shown
+                            progressPercentView?.text = "$shown%"
+                            progressDetailView?.text =
+                                "已下载 ${mbText(update.size * shown / 100)} MB / ${mbText(update.size)} MB"
+                        }
+                    }
+                }
+
+                override fun onFinished(error: String?, cancelled: Boolean) {
+                    main.post {
+                        if (generation != ticket) return@post
+                        UpdateDownloadHub.clear(this)
+                        dialog.dismiss()
+                        if (cancelled) {
+                            busy = false
+                            updateStatus("已取消下载，继续使用当前版本")
+                            return@post
+                        }
+                        if (error != null) {
+                            busy = false
+                            updateStatus(error)
+                            showDownloadFailed(error, update)
+                            return@post
+                        }
+                        work(
+                            { validateApk(update) },
+                            {
+                                ready = true
+                                updateStatus("${update.versionName} 已下载并校验")
+                                showInstallPrompt(update)
+                            },
+                            { message ->
+                                updateStatus(message)
+                                showDownloadFailed(message, update)
+                            },
+                        )
+                    }
+                }
+            }
+        UpdateDownloadHub.listen(probe)
         dialog.setOnDismissListener {
             if (progressDialog === dialog) {
                 progressDialog = null
@@ -592,40 +712,16 @@ class AppUpdater(
                 progressDetailView = null
             }
         }
-        dialog.show()
         cancel.setOnClickListener {
+            UpdateDownloadHub.clear(probe)
+            UpdateDownloadService.cancel(activity)
             interrupt()
             dialog.dismiss()
             updateStatus("已取消下载，继续使用当前版本")
         }
-        if ((activity as? MainActivity)?.isTouchUi() != true) cancel.requestFocus()
-        val ticket = generation + 1
-        work(
-            {
-                repository.download(update, apk) { value ->
-                    main.post {
-                        if (generation == ticket && active) {
-                            val shown = value.coerceIn(0, 100)
-                            progressBarView?.progress = shown
-                            progressPercentView?.text = "$shown%"
-                            progressDetailView?.text =
-                                "已下载 ${mbText(update.size * shown / 100)} MB / ${mbText(update.size)} MB"
-                        }
-                    }
-                }
-                validateApk(update)
-            },
-            {
-                dialog.dismiss()
-                ready = true
-                updateStatus("${update.versionName} 已下载并校验")
-                showInstallPrompt(update)
-            },
-            { message ->
-                dialog.dismiss()
-                updateStatus(message)
-                showInfo("下载失败", message)
-            },
+        UpdateDownloadService.start(
+            activity, update,
+            preferences.getString("update_route", "auto") ?: "auto",
         )
     }
 

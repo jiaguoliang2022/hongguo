@@ -318,11 +318,19 @@ class XiaozhiAgent(
     @Volatile
     private var discardVoice = false
 
+    /** 上一次按语音失败的明确原因，供界面提示。 */
+    @Volatile
+    var lastVoiceError: String? = null
+        private set
+
     /** 按住说话：先开麦克风，再告诉服务端进入 manual 录音。 */
     fun startVoice(): Boolean {
+        lastVoiceError = null
         discardVoice = false
         if (sessionId.isBlank() || !ready) {
+            lastVoiceError = "智能体还没连上"
             listener.onStatus("智能体还没连上，稍后再按", false, true)
+            DebugLog.add("语音", "按下失败：会话未就绪 session=${sessionId.isNotBlank()} ready=$ready")
             return false
         }
         if (speaking) {
@@ -332,9 +340,13 @@ class XiaozhiAgent(
             socket?.send(JSONObject().put("session_id", sessionId).put("type", "abort").toString())
         }
         if (!audio.startMic { frame -> socket?.send(frame.toByteString()) }) {
-            listener.onStatus("麦克风不可用，请检查录音权限", false, true)
+            val why = audio.lastError ?: "麦克风不可用"
+            lastVoiceError = why
+            listener.onStatus("$why，请检查录音权限", false, true)
+            DebugLog.add("语音", "开麦失败：$why")
             return false
         }
+        DebugLog.add("语音", "开麦成功，发送 listen start manual")
         socket?.send(
             JSONObject()
                 .put("session_id", sessionId)
@@ -361,6 +373,7 @@ class XiaozhiAgent(
                     .toString(),
             )
             Log.d("XiaozhiAgent", "→ listen stop")
+            DebugLog.add("语音", "松手，发送 listen stop")
         }
     }
 
@@ -568,6 +581,7 @@ class XiaozhiAgent(
                         return
                     }
                     val said = json.optString("text")
+                    DebugLog.add("语音", "收到识别结果：${said.take(40)}")
                     if (said.isNotBlank()) main.post { listener.onTranscript(said) }
                 }
                 "tts" -> {

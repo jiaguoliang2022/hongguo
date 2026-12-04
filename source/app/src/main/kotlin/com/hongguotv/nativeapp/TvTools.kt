@@ -114,8 +114,9 @@ class TvTools(private val activity: Activity) {
                     )
                 }
             }
-        next.window?.setBackgroundDrawable(TvVisual.panel(activity, modal = true))
-        next.window?.setDimAmount(.6f)
+        // 弹窗外围铺一层抓屏模糊，形成真正的毛玻璃底；抓不到图时退回纯色面板。
+        next.window?.setBackgroundDrawable(TvGlass.backdrop(activity) ?: TvVisual.panel(activity, modal = true))
+        next.window?.setDimAmount(.35f)
     }
 
     internal fun dispatchPhoneKey(event: android.view.KeyEvent): Boolean {

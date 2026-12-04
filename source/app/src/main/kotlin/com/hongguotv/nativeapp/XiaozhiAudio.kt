@@ -123,9 +123,22 @@ class XiaozhiAudio {
     }
 
     /** 返回 false 表示设备不支持录音或没有权限。 */
+    /** 最近一次开麦失败的原因，供界面直接提示。 */
+    @Volatile
+    var lastError: String? = null
+        private set
+
     fun startMic(onFrame: (ByteArray) -> Unit): Boolean {
         synchronized(micLock) {
+            // 上次录音线程已经死了但标记还留着：先复位，否则会“成功”但一帧都收不到。
+            if (micRunning && micThread?.isAlive != true) {
+                micRunning = false
+                runCatching { record?.release() }
+                record = null
+                encoder = null
+            }
             if (micRunning) return true
+            lastError = null
             val min =
                 AudioRecord.getMinBufferSize(
                     SAMPLE_RATE,
@@ -142,10 +155,14 @@ class XiaozhiAudio {
                         AudioFormat.ENCODING_PCM_16BIT,
                         buffer,
                     )
-                }.onFailure { Log.w(TAG, "AudioRecord 初始化失败：${it.message}") }.getOrNull() ?: return false
+                }.onFailure {
+                    Log.w(TAG, "AudioRecord 初始化失败：${it.message}")
+                    lastError = "麦克风打不开：${it.message ?: "未知原因"}"
+                }.getOrNull() ?: return false
             if (r.state != AudioRecord.STATE_INITIALIZED) {
                 runCatching { r.release() }
                 Log.w(TAG, "AudioRecord 未初始化，state=${r.state}")
+                lastError = "麦克风初始化失败（state=${r.state}）"
                 return false
             }
             val e =
@@ -154,11 +171,13 @@ class XiaozhiAudio {
                     .getOrNull()
             if (e == null) {
                 runCatching { r.release() }
+                lastError = "音频编码器初始化失败"
                 return false
             }
             runCatching { e.setBitrate(24000); e.setComplexity(5); e.setUseInbandFEC(true) }
             runCatching { r.startRecording() }.onFailure {
                 Log.w(TAG, "AudioRecord start 失败：${it.message}")
+                lastError = "麦克风启动失败：${it.message ?: "被其它应用占用"}"
                 runCatching { r.release() }
                 return false
             }

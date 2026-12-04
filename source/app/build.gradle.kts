@@ -98,4 +98,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
+    // 画质增强（锐化/对比度/饱和度）用的 GL 特效；离线构建，AAR 随源码一起交付。
+    implementation(files("libs/media3-effect-1.8.0.aar"))
 }

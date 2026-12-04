@@ -28,6 +28,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(3)
     private val repository = ContentRepository(playbackSession = PlaybackDeviceSession.shared)
+    private val noticeCenter by lazy { NoticeCenter(this, repository.http) }
     private val phoneCatalog by lazy {
         PhoneControlCatalog(library, cloudAccount) { series, progress ->
             // Save while the old detail still identifies the playing episode.
@@ -122,8 +124,113 @@ class MainActivity : Activity() {
         edit.apply()
     }
 
+    private var pendingReservationSeriesId: String? = null
+    /** 解析失败后按容器嗅探重试过一次的剧集 ID，避免死循环。 */
+    private var sniffEpisodeId: String? = null
+    private var pendingReservationExport: String? = null
+    private val reservationExportRequest = 9111
+    private val reservationImportRequest = 9112
+    private val reservations by lazy { ReservationBook(this) }
+    private var remoteBadge: TextView? = null
+    private val remoteBadgeHide = Runnable { remoteBadge?.visibility = View.GONE }
+
+    /** 手机遥控／手机小智连上时在画面右上角露一个角标，让电视前的人知道现在是谁在操作。 */
+    private fun flashRemoteBadge(label: String) {
+        if (screen != "player" && screen != "detail" && screen != "catalog") return
+        val badge =
+            remoteBadge
+                ?: TextView(this).apply {
+                    textSize = UiType.snap(12f)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12), dp(6), dp(12), dp(6))
+                    background = TvStyle.shape(this@MainActivity, Color.argb(210, 20, 24, 30), Color.argb(60, 255, 255, 255), radius = TvStyle.RADIUS_FULL)
+                    visibility = View.GONE
+                }.also { view ->
+                    root.addView(
+                        view,
+                        FrameLayout.LayoutParams(-2, -2).apply {
+                            gravity = Gravity.TOP or Gravity.END
+                            topMargin = dp(14)
+                            rightMargin = dp(16)
+                        },
+                    )
+                    remoteBadge = view
+                }
+        badge.text = label
+        badge.visibility = View.VISIBLE
+        badge.bringToFront()
+        main.removeCallbacks(remoteBadgeHide)
+        main.postDelayed(remoteBadgeHide, 4000L)
+    }
+
+    /** 预约状态面板：电视端没有文件选择器，导出备份提示去手机做；两端可局域网合并。 */
+    private fun showReservationStatus() {
+        val list = reservations.active()
+        val body = column()
+        body.addView(text("本机预约 ${list.size} 部", 15f, TvStyle.text).apply { typeface = TvType.strong })
+        body.addView(
+            text(
+                if (list.isEmpty()) "还没有预约。进任意剧的详情页点「云预约」即可，无需登录红果账号。"
+                else "上线后会在这台设备上弹通知；和手机同步一次（手机端「追剧同步」）就能两端一致。",
+                13f, muted,
+            ).apply { setPadding(0, dp(8), 0, dp(6)) },
+        )
+        list.take(10).forEach { body.addView(text("· ${it.title}", 13f, TvStyle.text)) }
+        val scroll = android.widget.ScrollView(this).apply { addView(body) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("预约提醒")
+            .setView(scroll)
+            .setPositiveButton("立即检查") { _, _ ->
+                Toast.makeText(this, "正在检查…", Toast.LENGTH_SHORT).show()
+                io.execute {
+                    runCatching { ReservationCenter.check(this) }
+                    main.post { Toast.makeText(this, "检查完成", Toast.LENGTH_SHORT).show() }
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    /** 电视端“手机遥控”状态面板：有没有连上、地址是多少、服务是否在跑。 */
+    private fun showPhoneLinkStatus() {
+        val body = column()
+        val running = phoneConsole.linkRunning
+        val url = phoneConsole.linkUrl
+        body.addView(
+            text(if (running) "手机遥控服务已开启" else "手机遥控服务未开启", 15f, TvStyle.text).apply {
+                typeface = TvType.strong
+            },
+        )
+        body.addView(
+            text(
+                if (running) "地址：${url.orEmpty()}\n同一 Wi-Fi 下，手机打开「设置 → 手机遥控电视」会自动发现这台电视。"
+                else "打开一次手机控制台即可开启；电视保持前台时服务会自己维持。",
+                13f, muted,
+            ).apply { setPadding(0, dp(8), 0, dp(6)) },
+        )
+        body.addView(
+            text("最近连接：手机每次操作，电视右上角会露 4 秒提示。", 12f, muted),
+        )
+        val box = android.widget.ScrollView(this).apply { addView(body) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("手机遥控")
+            .setView(box)
+            .setPositiveButton("显示连接地址") { _, _ -> phoneConsole.show(null) }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun phoneControl(body: JSONObject): JSONObject {
         val action = body.getString("action")
+        runOnUiThread {
+            flashRemoteBadge(
+                when (action) {
+                    "search", "voice" -> "手机语音正在控制电视"
+                    else -> "手机遥控中"
+                }
+            )
+        }
         val active = screen == "player" && detail != null
         if (action == "status") return JSONObject()
             .put("active", active).put("title", if (active) detail?.series?.title.orEmpty() else "")
@@ -143,6 +250,26 @@ class MainActivity : Activity() {
             cloudAccount.show()
             return JSONObject().put("message", "请在电视完成账户操作")
         }
+        if (action == "search" || action == "voice") {
+            // 手机把语音转成文字或直接打字发过来，电视端直接进小智找剧，不再要求电视上有麦克风。
+            val query = body.optString("value").trim()
+            if (query.isBlank()) return JSONObject().put("error", "没听清，再说一次")
+            runOnUiThread {
+                if (aiFinderDialog?.isShowing == true && aiSendText != null) aiSendText?.invoke(query)
+                else showAiFinder(query)
+            }
+            return JSONObject().put("message", "已在电视上搜索：$query")
+        }
+        if (action == "volume") {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            audio.adjustStreamVolume(
+                android.media.AudioManager.STREAM_MUSIC,
+                if (body.optInt("value") >= 0) android.media.AudioManager.ADJUST_RAISE
+                else android.media.AudioManager.ADJUST_LOWER,
+                0,
+            )
+            return JSONObject().put("message", "已调整音量")
+        }
         if (action == "key") {
             val key = when (body.getString("value")) {
                 "up" -> KeyEvent.KEYCODE_DPAD_UP
@@ -151,6 +278,8 @@ class MainActivity : Activity() {
                 "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
                 "ok" -> KeyEvent.KEYCODE_DPAD_CENTER
                 "back" -> KeyEvent.KEYCODE_BACK
+                "menu" -> KeyEvent.KEYCODE_MENU
+                "home" -> KeyEvent.KEYCODE_HOME
                 else -> throw IllegalArgumentException("Unknown key")
             }
             for (event in listOf(KeyEvent(KeyEvent.ACTION_DOWN, key), KeyEvent(KeyEvent.ACTION_UP, key))) {
@@ -169,6 +298,13 @@ class MainActivity : Activity() {
             if (payload.toString().toByteArray(Charsets.UTF_8).size > 900 * 1024)
                 return JSONObject().put("error", "本机记录过大，请先清理搜索历史后再同步")
             return payload
+        }
+        if (action == "reservations") {
+            // 手机与电视的预约账本在局域网内直接合并，不经过任何服务器。
+            val count = runCatching { reservations.merge(body.optString("data")) }
+                .getOrDefault(reservations.active().size)
+            runOnUiThread { flashRemoteBadge("已同步预约") }
+            return JSONObject().put("data", reservations.export()).put("count", count)
         }
         if (action == "syncImport") {
             val incoming = LibraryBackup.decode(body.getString("data"))
@@ -420,7 +556,7 @@ class MainActivity : Activity() {
                     }
                 else null
             },
-        )
+        ).also { it.onAreaChanged = { main.post { syncDanmakuBand() } } }
     }
     private lateinit var favoriteMonitor: FavoriteMonitor
     private val favoriteBadges = mutableMapOf<String, TextView>()
@@ -459,6 +595,8 @@ class MainActivity : Activity() {
     private var requestedAutoplay = true
     private var waitingForFirstFrame = false
     private var hideAutoplayOverlay = false
+    /** 自动换集/无缝连播时，首帧后不要主动弹控制条。 */
+    private var suppressControlsUntilFirstFrame = false
     private var recoveryDisplayActive = false
     private var allowSlowRecovery = false
     private var waitForEmptyPlaybackModels = false
@@ -527,6 +665,10 @@ class MainActivity : Activity() {
     private var generation = 0
     private var screen = "catalog"
     private var tab = 0
+    private var exitConfirmDialog: Dialog? = null
+    /** 电视首页「小智 AI」胶囊：连上智能体后变绿。 */
+    private var aiEntryChip: View? = null
+    private var xiaozhiOnline = false
     private var startupApplied = false
     private var settingsAccountStatus: TextView? = null
     private var settingsGroup = 0
@@ -536,9 +678,11 @@ class MainActivity : Activity() {
     private var settingsRows = emptyList<View>()
     private val webDav by lazy { WebDavSync(getSharedPreferences("webdav-v1", 0)) }
     private var pendingBackupExport: String? = null
+    private var pendingLogExport: String? = null
     private var lastAutoSyncAt = 0L
     private val backupExportRequest = 9101
     private val backupImportRequest = 9102
+    private val logExportRequest = 9103
     private var page = 1
     private var query = ""
     private var catalog = emptyList<Series>()
@@ -581,6 +725,7 @@ class MainActivity : Activity() {
     private var wasPlayingBeforeLifecyclePause = false
     private var playIntentBeforePip = false
     private lateinit var hud: LinearLayout
+    private lateinit var debugHud: TextView
     private var seekHint: TextView? = null
     private var persistentBar: ProgressBar? = null
     private lateinit var playbackText: TextView
@@ -630,6 +775,8 @@ class MainActivity : Activity() {
     private var attemptedQuality = 0
     private var currentTrack: VideoTracks.Track? = null
     private var currentRendition: Rendition? = null
+    /** 最近一次打开的片源直链：ExoPlayer 解不了时交给 MPV 内核兜底。 */
+    private var lastOpenedMpvUrl: String? = null
     private var currentTiers: List<Rendition> = emptyList()
     private var autoDowngrades = 0
     private var softwareQualityLimitedEpisode: String? = null
@@ -643,6 +790,7 @@ class MainActivity : Activity() {
                     if (sleepTimer.poll()) stopForSleep()
                     updateClock()
                     updatePlaybackInfo()
+                    updateDebugHud()
                     if (hud.visibility == View.VISIBLE || library.alwaysShowProgress) updatePlaybackText()
                     maybePrefetch()
                     maybePrepareSeason()
@@ -689,9 +837,47 @@ class MainActivity : Activity() {
                 main.postDelayed(this, 1000)
             }
         }
+    // 播放页控制层看门狗：不管是暂停/播放、快进、切倍速、关掉选择器还是遥控器乱按，
+    // 只要 5 秒内没有任何操作，就统一收层。之前靠每条路径各自 postDelayed，
+    // 漏排一次菜单就永久挂着。
+    private var playerUiTouchAt = 0L
+
+    private fun markPlayerUiInteraction() {
+        playerUiTouchAt = SystemClock.elapsedRealtime()
+    }
+
+    private var playerUiWatchdogRunning = false
+
+    private val playerUiWatchdog =
+        object : Runnable {
+            override fun run() {
+                if (screen != "player") {
+                    playerUiWatchdogRunning = false
+                    return
+                }
+                playerUiWatchdogRunning = true
+                val idle = SystemClock.elapsedRealtime() - playerUiTouchAt
+                if (library.autoHideControls && idle >= library.playerAutoHideSeconds * 1000L &&
+                    !playerModalOpen() && episodePanel == null && !playError &&
+                    !waitingForFirstFrame && !recoveryDisplayActive
+                ) {
+                    // 超时无条件收：播放/暂停、手机/电视都一致，不再被残留的自动连播标记挡住。
+                    if (panel) hidePanel()
+                    if (hud.visibility == View.VISIBLE) hidePlaybackOverlay()
+                }
+                main.postDelayed(this, 600L)
+            }
+        }
+
+    private fun ensurePlayerUiWatchdog() {
+        if (!playerUiWatchdogRunning) main.postDelayed(playerUiWatchdog, 600L)
+    }
+
     private val hideHud = Runnable {
-        if (screen == "player" && player?.isPlaying == true && !playerControlsOpen() && !playerModalOpen() && !waitingForFirstFrame && root.hasWindowFocus())
-            hidePlaybackOverlay()
+        // 暂停后重新播放也必须按计时收层：只认“控制层是否被占用”，不再要求正在播放。
+        if (screen == "player" && !playerModalOpen() && episodePanel == null && !waitingForFirstFrame &&
+            !playError && !recoveryDisplayActive
+        ) hidePlaybackOverlay()
     }
     private val seekRunnable = Runnable {
         pendingSeek?.let { player?.seekTo(it) }
@@ -771,7 +957,10 @@ class MainActivity : Activity() {
             setTextColor(color)
             includeFontPadding = false
             setLineSpacing(0f, if (resolved >= UiType.HEADING) 1.2f else 1.32f)
-            if (resolved >= UiType.HEADING) letterSpacing = -0.02f
+            if (resolved >= UiType.TITLE) {
+                letterSpacing = -0.035f
+                typeface = TvType.display
+            }
         }
 
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -886,7 +1075,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        CrashLog.install(this)
         readOfflineIntent(intent)
+        pendingReservationSeriesId = ReservationCenter.openSeriesId(intent)
+        ReservationCenter.ensureChannel(this)
+        ReservationCenter.schedule(this)
         UpstreamRouteSync.installCached(this)
         UpstreamRouteSync.refreshIfStale(this)
         TvStyle.load(this)
@@ -1055,6 +1248,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        ReservationCenter.openSeriesId(intent)?.let { pendingReservationSeriesId = it }
         readOfflineIntent(intent)
         if (library.isLoaded) consumeOfflineIntent() else loadLibrary()
     }
@@ -3321,7 +3515,57 @@ class MainActivity : Activity() {
             }
         topRow.addView(syncCircle, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
         syncEntryChip = syncCircle
-        topRow.addView(circle(R.drawable.ic_home_mic, "小智 AI 语音") { showAiFinder() }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
+        // 小智入口做成带文字的胶囊：原来只有一个麦克风图标，电视前的人根本不知道是干什么的。
+        // 连上 xiaozhi 智能体后变绿，和手机端「智能互联」在线态一致，一眼能看出是否可用。
+        val aiEntry =
+            row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(14), 0)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "小智 AI 找剧"
+                setOnClickListener { showAiFinder() }
+                addView(
+                    ImageView(this@MainActivity).apply {
+                        setImageResource(R.drawable.ic_home_mic)
+                        setColorFilter(Color.WHITE)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(7) },
+                )
+                addView(
+                    text("小智 AI", 13.5f, Color.WHITE).apply {
+                        typeface = TvType.strong
+                        maxLines = 1
+                    },
+                )
+                fun paint(focused: Boolean) {
+                    val green = xiaozhiOnline
+                    val alpha = if (focused) 255 else 232
+                    val border = if (focused) 255 else 120
+                    background =
+                        TvStyle.shape(
+                            this@MainActivity,
+                            when {
+                                green -> Color.argb(alpha, 22, 163, 74)
+                                else -> Color.argb(alpha, 240, 82, 69)
+                            },
+                            Color.argb(border, 255, 255, 255),
+                            22,
+                        )
+                }
+                tag = "aiEntryChip"
+                paint(false)
+                setOnFocusChangeListener { view, focused ->
+                    view.animate().scaleX(if (focused) 1.06f else 1f).scaleY(if (focused) 1.06f else 1f)
+                        .setDuration(120).start()
+                    paint(focused)
+                }
+            }
+        aiEntryChip = aiEntry
+        paintAiEntryChip()
+        topRow.addView(aiEntry, lp(dp(118), dp(44)).apply { leftMargin = dp(8) })
         topRow.addView(circle(R.drawable.ic_home_swipe, "刷一刷") { switchTab(8) }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
         topRow.addView(circle(R.drawable.ic_home_chart, "榜单") { switchTab(2) }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
         topRow.addView(
@@ -3859,6 +4103,90 @@ class MainActivity : Activity() {
     }
 
     /** 手机追剧 / 最近观看页头部，对齐官方的搜索胶囊 + 本机 / 红果分段。 */
+    /** 本机预约：不依赖任何服务器，账号没登录也能用；上线时本机弹通知。 */
+    private fun phoneLocalReservationBlock(parent: LinearLayout) {
+        val list = reservations.active()
+        val box =
+            column().apply {
+                setPadding(dp(16), 0, dp(16), dp(10))
+            }
+        box.addView(
+            text("本机预约 · ${list.size} 部 · 不用登录，上线本机提醒", 12f, muted),
+        )
+        val actions = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+        fun chip(label: String, action: () -> Unit) =
+            addButton(actions, label, onClick = action).also {
+                (it.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.width = -2
+                    lp.rightMargin = dp(8)
+                }
+            }
+        chip("立即检查") {
+            Toast.makeText(this, "正在检查预约是否上线…", Toast.LENGTH_SHORT).show()
+            io.execute {
+                runCatching { ReservationCenter.check(this) }
+                main.post { Toast.makeText(this, "检查完成", Toast.LENGTH_SHORT).show(); showCatalog() }
+            }
+        }
+        chip("导出备份") { exportReservations() }
+        chip("恢复备份") { importReservations() }
+        box.addView(actions, lp(-1, -2))
+        list.take(8).forEach { item ->
+            val line =
+                row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(6), 0, 0)
+                }
+            line.addView(text(item.title, 13f, TvStyle.text).apply { maxLines = 1 }, lp(0, -2).apply { weight = 1f })
+            line.addView(
+                tvTextView("取消").apply {
+                    textSize = UiType.snap(12f)
+                    setTextColor(accent)
+                    isClickable = true
+                    setPadding(dp(10), dp(4), dp(2), dp(4))
+                    setOnClickListener {
+                        reservations.cancel(item.id)
+                        showCatalog()
+                    }
+                },
+            )
+            box.addView(line, lp(-1, -2))
+        }
+        parent.addView(box, lp(-1, -2))
+    }
+
+    private fun tvTextView(label: String) = TvTextView(this).apply { text = label }
+
+    private fun exportReservations() {
+        val data = reservations.export()
+        pendingReservationExport = data
+        val intent =
+            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "唐三果预约备份-${System.currentTimeMillis() / 86400000}.json")
+            }
+        try {
+            startActivityForResult(intent, reservationExportRequest)
+        } catch (_: Exception) {
+            pendingReservationExport = null
+            Toast.makeText(this, "当前设备没有文件选择器", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun importReservations() {
+        val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+            }
+        try {
+            startActivityForResult(intent, reservationImportRequest)
+        } catch (_: Exception) {
+            Toast.makeText(this, "当前设备没有文件选择器", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun phoneReservationHeader(parent: LinearLayout) {
         val state = cloudAccount.reservationState(reservationOnline)
         val count = state.rows.size
@@ -3941,6 +4269,7 @@ class MainActivity : Activity() {
             lp(dp(40), dp(40)),
         )
         parent.addView(titleRow, lp(-1, -2))
+        phoneLocalReservationBlock(parent)
 
         val status =
             when {
@@ -4727,6 +5056,25 @@ class MainActivity : Activity() {
             }
         }
 
+    /** 小智胶囊配色：连上智能体是绿色（可控），没连上是红色（入口底色）。 */
+    private fun paintAiEntryChip() {
+        val chip = aiEntryChip ?: return
+        chip.background = aiChipBackground(xiaozhiOnline, chip.hasFocus())
+        chip.contentDescription =
+            if (xiaozhiOnline) "小智 AI 找剧，已连接智能体" else "小智 AI 找剧，未连接"
+    }
+
+    private fun aiChipBackground(online: Boolean, focused: Boolean) =
+        TvStyle.shape(
+            this,
+            when {
+                online -> Color.argb(if (focused) 255 else 232, 22, 163, 74)
+                else -> Color.argb(if (focused) 255 else 232, 240, 82, 69)
+            },
+            Color.argb(if (focused) 255 else 120, 255, 255, 255),
+            22,
+        )
+
     private fun updateSyncEntryChip() {
         val chip = syncEntryChip ?: return
         if (!::deviceConsole.isInitialized || !phoneUi() || screen != "catalog" || collection != null || tab != 0 || !deviceConsole.homeEntryEnabled()) {
@@ -4854,21 +5202,76 @@ class MainActivity : Activity() {
     }
 
     /** 真取一次首页、详情和第一集播放地址，确认内容接口和播放接口都能用。 */
+    /**
+     * 检测连接与播放。
+     *
+     * 之前的实现走的是老的 video-info 接口，而正片播放早就改成移动端播放模型了：
+     * 老接口现在经常直接回 0 字节，于是“明明能播却提示检测失败”。这里改成和播放
+     * 完全相同的一条链路（streamLadderWithCompatibility + 真拉一段流），并且优先
+     * 拿本机最近看过的剧当样本，单个推荐位取不到流不再判整机失败。
+     */
     private fun startSourceCheck(onDone: () -> Unit) {
         if (sourceCheckRunning) return
         sourceCheckRunning = true
         io.execute {
-            var status: String
+            var status = "失败 · 未检测"
             var ok = false
+            val started = android.os.SystemClock.elapsedRealtime()
             try {
-                val home = repository.home(1, ContentType.SHORT)
-                val first = home.items.firstOrNull() ?: throw IllegalStateException("首页没有内容")
-                val detail = repository.detail(first.id)
-                val episode = detail.episodes.firstOrNull() ?: throw IllegalStateException("没有剧集")
-                val stream = repository.stream(episode, library.maxQuality)
-                if (stream.url.isBlank()) throw IllegalStateException("播放地址为空")
-                status = "正常 · ${first.title} 第 1 集可播（${stream.quality}）"
-                ok = true
+                val home =
+                    try {
+                        repository.home(1, ContentType.SHORT)
+                    } catch (problem: Throwable) {
+                        throw IllegalStateException(
+                            "首页接口不通 · ${problem.message ?: problem.javaClass.simpleName}"
+                        )
+                    }
+                // 本机最近观看 = 用户确实播成功过的样本，优先拿它检测。
+                val candidates = linkedMapOf<String, Pair<String, String?>>()
+                library.history().take(3).forEach { item ->
+                    val id = item.series.id
+                    if (id.isNotBlank()) {
+                        candidates.putIfAbsent(id, item.series.title to item.episodeId.takeIf { it.isNotBlank() })
+                    }
+                }
+                home.items.take(6).forEach { series ->
+                    if (series.id.isNotBlank()) candidates.putIfAbsent(series.id, series.title to null)
+                }
+                var tried = 0
+                var last = ""
+                for ((seriesId, sample) in candidates) {
+                    if (android.os.SystemClock.elapsedRealtime() - started > 20_000) break
+                    tried++
+                    val title = sample.first
+                    try {
+                        val episode = sample.second
+                            ?: repository.detail(seriesId).episodes.firstOrNull()
+                            ?: throw IllegalStateException("没有剧集")
+                        val ladder = repository.streamLadderWithCompatibility(episode)
+                        val rendition =
+                            ladder.select(library.maxQuality) { CodecCapabilities.supports(it) }
+                                ?: throw IllegalStateException("没有本机可解码的清晰度")
+                        // 地址拿到了不代表能播：按播放器的方式真取一小段，能解出轨道才算通。
+                        com.hongguotv.core.RemoteVideo(repository.http, rendition.toStreamInfo()).use { remote ->
+                            remote.prepare()
+                            val track = remote.trackInfo()
+                            check(track != null) { "拉流成功但没有视频轨道" }
+                        }
+                        status =
+                            "正常 · $title 可播（${rendition.quality}P ${rendition.codec.uppercase()}）"
+                        ok = true
+                        break
+                    } catch (problem: Throwable) {
+                        last = "$title：${problem.message ?: problem.javaClass.simpleName}"
+                    }
+                }
+                if (!ok) {
+                    status = when {
+                        tried == 0 -> "失败 · 首页和本机记录都没有可检测的剧集"
+                        last.isNotBlank() -> "失败 · 试了 $tried 部都取不到流，最后一处 $last"
+                        else -> "失败 · 取流未通过"
+                    }
+                }
             } catch (problem: Throwable) {
                 status = "失败 · ${problem.message ?: problem.javaClass.simpleName}"
             }
@@ -4881,7 +5284,8 @@ class MainActivity : Activity() {
                 onDone()
                 Toast.makeText(
                     this,
-                    if (ok) "连接和播放正常" else "检测失败：$status",
+                    if (ok) "连接和播放正常 · ${status.removePrefix("正常 · ")}"
+                    else "检测失败：$status",
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -4930,6 +5334,33 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             pendingBackupExport = null
             tvTools.info("导出备份", "当前设备没有文件选择器，请改用「手机扫码备份」。", anchor)
+        }
+    }
+
+    /** 日志只导本地文件，由用户自己发出去；不上传、不联网。 */
+    private fun exportLog() {
+        pendingLogExport = DebugLog.dump(this, CrashLog.latest(this))
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val intent =
+            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TITLE, "唐三果日志-$stamp.txt")
+            }
+        try {
+            startActivityForResult(intent, logExportRequest)
+        } catch (_: Exception) {
+            pendingLogExport = null
+            Toast.makeText(this, "当前设备没有文件选择器，日志已复制到剪贴板", Toast.LENGTH_LONG).show()
+            copyToClipboard("唐三果日志", DebugLog.dump(this, CrashLog.latest(this)))
+        }
+    }
+
+    private fun copyToClipboard(label: String, text: String) {
+        runCatching {
+            val manager = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            manager.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
         }
     }
 
@@ -5550,7 +5981,7 @@ class MainActivity : Activity() {
         parent.addView(header, lp(-1, -2))
 
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false }
-        val list = column().apply { setPadding(dp(16), dp(6), dp(16), dp(104)) }
+        val list = column().apply { setPadding(dp(16), dp(6), dp(16), dp(220)) }
         scroll.addView(list, lp(-1, -2))
         parent.addView(scroll, lp(-1, 0).apply { weight = 1f })
 
@@ -5663,17 +6094,16 @@ class MainActivity : Activity() {
         sectionLabel("内容与站源")
         group(
             listOf(
-                "站源管理｜独立更新、连接与播放检测" to { openSection(4) },
+                "内容与站源｜站源更新、连接检测、协议同步与设备身份" to { openSection(4) },
                 "红果账号｜扫码登录后看官方历史、收藏与预约" to { cloudAccount.show() },
-                "网络与资源｜代理、请求间隔、下载并发与站源" to { openSection(4) },
             ),
         )
         sectionLabel("界面与播放")
         group(
             listOf(
-                "播放与画面｜清晰度、倍速、弹幕、画面与解码" to { openSection(0) },
-                "界面与外观｜界面模式、主题、UI 大小与排列" to { openSection(2) },
-                "下载与离线｜下载设置、任务管理与本地空间" to { openSection(1) },
+                "播放设置｜清晰度、倍速、弹幕、画面与解码" to { openSection(0) },
+                "外观设置｜界面模式、主题、UI 大小与排列" to { openSection(2) },
+                "下载设置｜下载设置、任务管理与本地空间" to { openSection(1) },
                 "观看统计｜今天、近 7 天看了多久与常看的剧" to { showPhoneViewingStats() },
             ),
         )
@@ -5681,7 +6111,6 @@ class MainActivity : Activity() {
         group(
             listOf(
                 "数据与同步｜备份恢复、手机遥控、WebDAV 与账号" to { openSection(3) },
-                "内容与更新｜站源更新、协议同步与设备身份" to { openSection(4) },
                 "关于与高级｜版本、软件更新、开源许可" to { openSection(5) },
             ),
         )
@@ -5690,7 +6119,7 @@ class MainActivity : Activity() {
     /** 设置二级页标题：返回后仍在设置首页，不会掉回发现页。 */
     private fun phoneSettingsDetailHeader(parent: LinearLayout, section: Int) {
         val categories =
-            listOf("播放与画面", "下载与离线", "外观与交互", "数据与同步", "内容与更新", "关于与高级")
+            listOf("播放设置", "下载设置", "外观设置", "数据与同步", "内容与站源", "关于与高级")
         val header = row().apply {
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -5762,7 +6191,7 @@ class MainActivity : Activity() {
         // 竖排时权重作用在高度上，不能再把宽度写成 0。
         layout.addView(scroll, if (phone) lp(-1, 0).apply { weight = 1f } else lp(0, -1).apply { weight = 1f })
         val categories =
-            listOf("播放与画面", "下载与离线", "外观与交互", "数据与同步", "内容与更新", "关于与高级")
+            listOf("播放设置", "下载设置", "外观设置", "数据与同步", "内容与站源", "关于与高级")
         val entries = mutableListOf<View>()
         fun setting(label: String, action: () -> Unit): TextView {
             val view = SettingsValueView(this).apply {
@@ -5855,7 +6284,7 @@ class MainActivity : Activity() {
             }
             when (index) {
                 0 -> {
-                    section("播放偏好")
+                    section("播放设置")
                     lateinit var qualityButton: TextView
                     qualityButton = setting("默认清晰度  ·  ${library.maxQuality}P") { showQualityPicker(qualityButton, false) }
                     lateinit var speed: TextView
@@ -5866,6 +6295,13 @@ class MainActivity : Activity() {
                     frame = setting("画面模式  ·  ${library.frameMode.label}") { showFramePicker(frame, false) }
                     lateinit var decoder: TextView
                     decoder = setting("解码方式  ·  ${library.videoDecoderMode.label}") { showVideoDecoderPicker(decoder, false) }
+                    setting("播放内核  ·  MPV 自检（双架构）") {
+                        startActivity(
+                            android.content.Intent(this@MainActivity, com.hongguotv.nativeapp.mpv.MpvPlayerActivity::class.java)
+                                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_TITLE, "MPV 内核自检")
+                                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_PHONE, phoneUi()),
+                        )
+                    }
                     section("界面信息")
                     toggle("常驻播放进度", library.alwaysShowProgress) { library.alwaysShowProgress = it }
                     section("播放显示")
@@ -5913,8 +6349,23 @@ class MainActivity : Activity() {
                     toggle("无缝连播（自动换集不弹控制条）", library.seamlessPlayback) {
                         library.seamlessPlayback = it
                     }
-                    toggle("遥控器 5 秒无操作自动收起控制条", library.autoHideControls) {
+                    toggle("无操作自动收起控制条（${library.playerAutoHideSeconds} 秒）", library.autoHideControls) {
                         library.autoHideControls = it
+                    }
+                    lateinit var episodePage: TextView
+                    episodePage = setting("选集每页  ·  ${EpisodePages.size(this)} 集") {
+                        val sizes = EpisodePages.options
+                        tvTools.choose(
+                            "选集每页",
+                            sizes.map { "$it 集" },
+                            episodePage,
+                            { choice ->
+                                EpisodePages.save(this, sizes[choice])
+                                episodePage.text = "选集每页  ·  ${sizes[choice]} 集"
+                                Toast.makeText(this, "下次打开选集生效", Toast.LENGTH_SHORT).show()
+                            },
+                            selected = sizes.indexOf(EpisodePages.size(this)),
+                        )
                     }
                     toggle("始终竖屏播放（手机模式默认）", library.alwaysPortrait) { library.alwaysPortrait = it }
                     if (!phone) toggle("电视默认进入全屏播放（长按看详情）", library.defaultFullscreen) {
@@ -6066,6 +6517,8 @@ class MainActivity : Activity() {
                     })
                     setting("登录与账户管理") { cloudAccount.show() }
                     setting("手机控制台 · 遥控与账户") { phoneConsole.show(null) }
+                    setting("手机遥控 · 连接状态") { showPhoneLinkStatus() }
+                    setting("预约提醒 · 本机 ${reservations.active().size} 部") { showReservationStatus() }
                     if (phone) {
                         setting("追剧同步 · ${deviceConsole.statusShort()}") { deviceConsole.show(1) }
                         setting("手机遥控电视 · 局域网双机互联") { deviceConsole.show(0) }
@@ -6281,6 +6734,34 @@ class MainActivity : Activity() {
                     license = setting("开源许可") {
                         tvTools.info("开源许可", "本原生版以 GPL-3.0 发布。\n内容协议与加密处理移植自 drpys（22261ad）。\nAndroidX Media3 / OkHttp：Apache-2.0\nKotlin：Apache-2.0\nBouncy Castle：MIT\n完整源码和许可证见 GitHub：N3urda/hongguoTV。", license)
                     }
+                    section("诊断")
+                    val diagPrefs = getSharedPreferences("diag", 0)
+                    var debugOn = diagPrefs.getBoolean("debug", false)
+                    lateinit var debugRow: TextView
+                    debugRow = setting("调试模式  ·  ${if (debugOn) "开" else "关"}") {
+                        debugOn = !debugOn
+                        diagPrefs.edit().putBoolean("debug", debugOn).apply()
+                        debugRow.text = "调试模式  ·  ${if (debugOn) "开" else "关"}"
+                        Toast.makeText(
+                            this,
+                            if (debugOn) "已开启：播放事件会写进运行日志" else "已关闭日志记录",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    lateinit var logView: TextView
+                    logView = setting("查看最近运行日志") {
+                        val text = DebugLog.dump(this).lines().takeLast(48).joinToString("\n")
+                        tvTools.info("最近运行日志", text.ifBlank { "暂无日志" }, logView)
+                    }
+                    var hudOn = diagPrefs.getBoolean("hudinfo", false)
+                    lateinit var hudRow: TextView
+                    hudRow = setting("播放页调试信息（码率/丢帧）  ·  ${if (hudOn) "开" else "关"}") {
+                        hudOn = !hudOn
+                        diagPrefs.edit().putBoolean("hudinfo", hudOn).apply()
+                        hudRow.text = "播放页调试信息（码率/丢帧）  ·  ${if (hudOn) "开" else "关"}"
+                        Toast.makeText(this, if (hudOn) "播放页右上角会叠加码率与丢帧" else "已关闭", Toast.LENGTH_SHORT).show()
+                    }
+                    setting("导出日志（txt 文件）") { exportLog() }
                 }
             }
             settingsRows = entries.toList()
@@ -6466,8 +6947,101 @@ class MainActivity : Activity() {
 
     // ── AI 找剧助手：真实连 xiaozhi 智能体，本机剧库以 MCP 工具注册给智能体调用 ──
     private var aiFinderDialog: Dialog? = null
+    private var aiVoicePressedAt = 0L
+    private var aiVoiceHeardAt = 0L
     private var aiAgent: XiaozhiAgent? = null
     private var aiSendText: ((String) -> Unit)? = null
+
+    // 手机遥控电视时的语音入口：手机负责听，电视负责执行。
+    private var pendingPermissionAction: (() -> Unit)? = null
+    private var awaitingSettingsPermission: PermissionGate.Kind? = null
+    private var permissionPromptQueued = false
+    private var noticeStarted = false
+    private val remoteVoiceRequest = 0x5A21
+    private val remoteVoicePermissionRequest = 0x5A22
+    private var remoteVoiceCallback: ((String) -> Unit)? = null
+    private var pendingRemoteVoice: ((String) -> Unit)? = null
+
+    /**
+     * 由遥控面板调用：先确认录音权限，再拉起语音识别。
+     *
+     * 之前直接 startActivity 会撞到系统语音引擎的“需要您的授权”——识别器拿到的是空权限，
+     * 于是面板里点语音只弹失败提示。这里先把 RECORD_AUDIO 申请下来，授权后自动续上同一次识别。
+     */
+    /**
+     * 需要某个权限时统一走这里：已授权直接执行；没授权先申请；
+     * 被拒绝过就弹出说明，永久拒绝则引导去系统设置，回来后自动复查并继续。
+     */
+    internal fun ensurePermission(kind: PermissionGate.Kind, then: () -> Unit) {
+        if (PermissionGate.granted(this, kind)) {
+            then()
+            return
+        }
+        if (PermissionGate.asked(this, kind) && !shouldShowRequestPermissionRationale(kind.permission)) {
+            // 被永久拒绝：只能去系统设置里开，回来后在 onResume 里复查。
+            awaitingSettingsPermission = kind
+            pendingPermissionAction = then
+            AlertDialog.Builder(this)
+                .setTitle("需要${kind.title}权限")
+                .setMessage(kind.why + "\n\n系统已经不再弹授权框，需要在设置里手动打开；回来后会自动继续。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("去设置") { _, _ -> PermissionGate.openSystemSettings(this) }
+                .show()
+            return
+        }
+        pendingPermissionAction = then
+        PermissionGate.markAsked(this, kind)
+        requestPermissions(arrayOf(kind.permission), PermissionGate.REQUEST)
+    }
+
+    /** 安装或更新后第一次启动：一次性把要用的权限问清楚，别等用到才弹。 */
+    private fun promptPermissionsOnce() {
+        if (permissionPromptQueued) return
+        permissionPromptQueued = true
+        val prefs = getSharedPreferences("permissions", MODE_PRIVATE)
+        val prompted = prefs.getInt("promptedVersion", 0)
+        if (prompted == BuildConfig.VERSION_CODE) return
+        val missing = PermissionGate.missing(this)
+        if (missing.isEmpty()) {
+            prefs.edit().putInt("promptedVersion", BuildConfig.VERSION_CODE).apply()
+            return
+        }
+        main.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            AlertDialog.Builder(this)
+                .setTitle("先给两个权限，功能才完整")
+                .setMessage(missing.joinToString("\n\n") { "${it.title}：${it.why}" })
+                .setNegativeButton("以后再说") { _, _ ->
+                    prefs.edit().putInt("promptedVersion", BuildConfig.VERSION_CODE).apply()
+                }
+                .setPositiveButton("去授权") { _, _ ->
+                    prefs.edit().putInt("promptedVersion", BuildConfig.VERSION_CODE).apply()
+                    missing.forEach { PermissionGate.markAsked(this, it) }
+                    requestPermissions(missing.map { it.permission }.toTypedArray(), PermissionGate.REQUEST)
+                }
+                .show()
+        }, 1800)
+    }
+
+    internal fun startRemoteVoice(callback: (String) -> Unit) {
+        ensurePermission(PermissionGate.Kind.AUDIO) { launchRemoteVoice(callback) }
+    }
+
+    private fun launchRemoteVoice(callback: (String) -> Unit) {
+        remoteVoiceCallback = callback
+        runCatching {
+            startActivityForResult(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "说剧名，电视会直接搜"),
+                remoteVoiceRequest,
+            )
+        }.onFailure {
+            remoteVoiceCallback = null
+            Toast.makeText(this, "这台手机没有可用的语音识别，直接打字发给电视", Toast.LENGTH_LONG).show()
+        }
+    }
     /** 未绑定设备时先记住用户这句话，绑定成功后自动接着执行。 */
     private var aiPendingAfterBind: String? = null
     /** 重新确认绑定状态后重跑同一句时，不再重复显示用户气泡。 */
@@ -8029,7 +8603,7 @@ class MainActivity : Activity() {
         return out.filter { it.length >= 2 }.take(4)
     }
 
-    private fun showAiFinder(seed: String? = null) {
+    internal fun showAiFinder(seed: String? = null) {
         // 进面板先刷新云端历史和收藏，推荐才有“越看越准”的数据基础。
         if (cloudAccount.signedIn) {
             runCatching { cloudAccount.refreshHistory() }
@@ -8038,6 +8612,10 @@ class MainActivity : Activity() {
         aiFinderDialog?.dismiss()
         aiAgent?.close()
         aiAgent = null
+        if (xiaozhiOnline) {
+            xiaozhiOnline = false
+            paintAiEntryChip()
+        }
         val dialog = Dialog(this)
         aiFinderDialog = dialog
         val sheet = column().apply {
@@ -8417,8 +8995,17 @@ class MainActivity : Activity() {
                                 )
                             }
                             "self.drama.reservations" -> {
+                                val local = reservations.active()
                                 if (!cloudAccount.signedIn) {
-                                    XiaozhiAgent.ToolResult("还没登录红果账号，登录后才能在「我的追剧」里查预约。")
+                                    if (local.isEmpty()) {
+                                        XiaozhiAgent.ToolResult("现在还没有预约的剧。在详情页点「云预约」，上线后这台设备会提醒你。")
+                                    } else {
+                                        XiaozhiAgent.ToolResult(
+                                            "你本机预约了 ${local.size} 部：" + local.take(8).joinToString("；") { "《${it.title}》" } + "。",
+                                            local.take(8).map { Series(it.id, it.title, it.cover) },
+                                            "我的预约",
+                                        )
+                                    }
                                 } else {
                                     cloudAccount.refreshReservations()
                                     var state = cloudAccount.reservationState(false)
@@ -8516,6 +9103,10 @@ class MainActivity : Activity() {
                 object : XiaozhiAgent.Listener {
                     override fun onStatus(text: String, connected: Boolean, error: Boolean) {
                         online = connected
+                        if (xiaozhiOnline != connected) {
+                            xiaozhiOnline = connected
+                            paintAiEntryChip()
+                        }
                         status.text = text
                         connectBubble.text = when {
                             error -> if (text.startsWith("连接") || text.startsWith("网络")) text else "连接失败：$text"
@@ -8543,6 +9134,7 @@ class MainActivity : Activity() {
 
                     override fun onTranscript(text: String) {
                         if (text.isBlank()) return
+                        aiVoiceHeardAt = SystemClock.elapsedRealtime()
                         touchAi()
                         aiAssistantBubble = null
                         aiAssistantSeq++
@@ -9219,7 +9811,22 @@ class MainActivity : Activity() {
             voiceButton.background =
                 TvStyle.shape(this@MainActivity, voiceRed, voiceRed, 24)
             voiceButton.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-            if (cancel) agent.cancelVoice() else agent.stopVoice()
+            if (cancel) {
+                agent.cancelVoice()
+            } else {
+                agent.stopVoice()
+                val pressedAt = aiVoicePressedAt
+                main.postDelayed({
+                    if (aiVoiceHeardAt < pressedAt) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "没收到语音识别结果：可能麦克风被占用或网络没通，可以先打字，或再按一次",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        DebugLog.add("语音", "松手 9 秒无识别结果")
+                    }
+                }, 9_000L)
+            }
         }
         fun showTextMode(on: Boolean) {
             textMode = on
@@ -9245,27 +9852,51 @@ class MainActivity : Activity() {
         }
         // 按住说话：按下开始录音，松手发送；按住期间在按钮上向上滑过阈值即取消。
         val voiceCancelDistance = dp(56).toFloat()
+        fun beginVoiceUi(anchorY: Float) {
+            voiceActive = true
+            voiceCancel = false
+            voiceDownY = anchorY
+            voiceButton.isPressed = true
+            voiceButton.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            voiceButton.setTalking(true)
+            voiceButton.setLevel(0f)
+            paintVoiceButton()
+            voiceButton.removeCallbacks(voiceMeter)
+            voiceButton.post(voiceMeter)
+            if (textMode) showTextMode(false)
+        }
         voiceButton.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (!voiceActive) {
-                        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
-                            android.content.pm.PackageManager.PERMISSION_GRANTED
-                        ) {
-                            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), aiVoicePermissionRequest)
-                            Toast.makeText(this@MainActivity, "请先允许录音，再按住说话", Toast.LENGTH_SHORT).show()
+                        if (!PermissionGate.granted(this@MainActivity, PermissionGate.Kind.AUDIO)) {
+                            ensurePermission(PermissionGate.Kind.AUDIO) {}
+                            Toast.makeText(this@MainActivity, "允许录音后，再按住说话", Toast.LENGTH_SHORT).show()
                         } else if (agent.startVoice()) {
-                            voiceActive = true
-                            voiceCancel = false
-                            voiceDownY = event.y
-                            v.isPressed = true
-                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            voiceButton.setTalking(true)
-                            voiceButton.setLevel(0f)
-                            paintVoiceButton()
-                            voiceButton.removeCallbacks(voiceMeter)
-                            voiceButton.post(voiceMeter)
-                            if (textMode) showTextMode(false)
+                            aiVoicePressedAt = SystemClock.elapsedRealtime()
+                            beginVoiceUi(event.y)
+                        } else {
+                            // 刚停掉播报时 AudioRecord 有时要缓一拍，250ms 后重试一次再判失败。
+                            val firstError = agent.lastVoiceError ?: "语音未就绪"
+                            voiceButton.text = "🎙  正在开麦…"
+                            main.postDelayed({
+                                if (voiceActive || !dialog.isShowing) return@postDelayed
+                                if (agent.startVoice()) {
+                                    aiVoicePressedAt = SystemClock.elapsedRealtime()
+                                    beginVoiceUi(voiceButton.height / 2f)
+                                } else {
+                                    val why = agent.lastVoiceError ?: firstError
+                                    DebugLog.add("语音", "两次开麦失败：$why")
+                                    voiceButton.setTalking(false)
+                                    voiceButton.text = "🎙  按住 说话"
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "语音没接通（$why），改用系统语音识别",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                    startRemoteVoice { heard -> if (heard.isNotBlank()) aiSendText?.invoke(heard) }
+                                }
+                            }, 260L)
                         }
                     }
                     true
@@ -9303,16 +9934,15 @@ class MainActivity : Activity() {
             aiSendText?.invoke(value)
         }
 
-        sheet.addView(
+        val chipsRow =
             row().apply {
                 addView(aiChip("✦ 按口味推荐") { ask("根据我平时的口味推荐几部短剧") },
                     lp(0, -2).apply { weight = 1f; rightMargin = dp(6) })
                 addView(aiChip("🔥 热门榜单") { ask("热门榜单") }, lp(0, -2).apply { weight = 1f; rightMargin = dp(6) })
                 addView(aiChip("◷ 继续观看") { ask("继续观看") }, lp(0, -2).apply { weight = 1f; rightMargin = dp(6) })
                 addView(aiChip("📅 我的追剧") { ask("我的预约") }, lp(0, -2).apply { weight = 1f })
-            },
-            lp(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(6) },
-        )
+            }
+        sheet.addView(chipsRow, lp(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(6) })
         sheet.addView(textRow, lp(-1, -2).apply { bottomMargin = dp(8) })
         sheet.addView(
             row().apply {
@@ -9321,10 +9951,10 @@ class MainActivity : Activity() {
             },
             lp(-1, -2),
         )
-        sheet.addView(
+        val hintRow =
             text("按住 🎙 说话，松开发送，在按钮上向上滑即取消；点 ⌨ 才出现输入框。语音走小智，回复优先播服务端语音。", 10.5f, muted)
                 .apply { setPadding(0, dp(7), 0, 0) }
-        )
+        sheet.addView(hintRow)
 
         // 关键：Dialog 必须是全屏窗口 + ADJUST_RESIZE，不能再用固定 86% 高度。
         // 固定高度会让系统只“盖”键盘而不缩小窗口，底部输入条永远被盖住。
@@ -9352,8 +9982,45 @@ class MainActivity : Activity() {
             if (sheet.paddingBottom != wanted) {
                 sheet.setPadding(sheet.paddingLeft, sheet.paddingTop, sheet.paddingRight, wanted)
             }
+            // 键盘弹出后把面板顶部留白压到最小、收起激活卡与提示行，聊天记录才能露出来。
+            val baseTop = (resources.displayMetrics.heightPixels * 0.14f).toInt()
+            val wantedTop = if (ime > 0) dp(20) else baseTop
+            val sheetLp = sheet.layoutParams as? FrameLayout.LayoutParams
+            if (sheetLp != null && sheetLp.topMargin != wantedTop) {
+                sheetLp.topMargin = wantedTop
+                sheet.layoutParams = sheetLp
+            }
+            hintRow.visibility = if (ime > 0) View.GONE else View.VISIBLE
+            if (ime > 0) {
+                collapseActivation()
+                chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+            }
             insets
         }
+        // 键盘弹出时窗口会缩短，但顶部 14% 留白 + 固定输入区会把聊天区挤成一条。
+        // 这里直接盯 panelRoot 的实际高度：一旦被键盘压矮，就切成紧凑布局（顶部留白 8dp、隐藏提示行）。
+        val baseTop = (resources.displayMetrics.heightPixels * 0.14f).toInt()
+        fun applyImeCompact(compact: Boolean) {
+            val lp = sheet.layoutParams as? FrameLayout.LayoutParams ?: return
+            val target = if (compact) dp(8) else baseTop
+            if (lp.topMargin != target) {
+                lp.topMargin = target
+                sheet.layoutParams = lp
+            }
+            hintRow.visibility = if (compact) View.GONE else View.VISIBLE
+            chipsRow.visibility = if (compact) View.GONE else View.VISIBLE
+            if (compact) {
+                collapseActivation()
+                chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+            }
+        }
+        val compactWatcher =
+            android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                val height = panelRoot.height
+                val full = resources.displayMetrics.heightPixels
+                applyImeCompact(height in 1 until (full - dp(120)))
+            }
+        panelRoot.viewTreeObserver.addOnGlobalLayoutListener(compactWatcher)
         dialog.setContentView(panelRoot, ViewGroup.LayoutParams(-1, -1))
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -9366,6 +10033,7 @@ class MainActivity : Activity() {
         }
         var activationPoll: Runnable? = null
         dialog.setOnDismissListener {
+            runCatching { panelRoot.viewTreeObserver.removeOnGlobalLayoutListener(compactWatcher) }
             stopVoiceNow(cancel = true)
             activationPoll?.let { main.removeCallbacks(it) }
             main.removeCallbacks(aiIdleHint)
@@ -10016,6 +10684,43 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == PermissionGate.REQUEST) {
+            val denied = permissions.filterIndexed { index, _ ->
+                grantResults.getOrNull(index) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            if (denied.isEmpty()) {
+                val action = pendingPermissionAction
+                pendingPermissionAction = null
+                action?.invoke()
+            } else {
+                pendingPermissionAction = null
+                val kind = PermissionGate.required().firstOrNull { it.permission in denied }
+                val refusedForever = kind != null && !shouldShowRequestPermissionRationale(kind.permission)
+                if (kind != null && refusedForever) {
+                    awaitingSettingsPermission = kind
+                    AlertDialog.Builder(this)
+                        .setTitle("没拿到${kind.title}权限")
+                        .setMessage(kind.why + "\n\n可以去系统设置里打开，回来后会自动检查。")
+                        .setNegativeButton("算了", null)
+                        .setPositiveButton("去设置") { _, _ -> PermissionGate.openSystemSettings(this) }
+                        .show()
+                } else {
+                    Toast.makeText(this, "没授权，相关功能先不可用；用到时会再问你一次", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
+        if (requestCode == remoteVoicePermissionRequest) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val callback = pendingRemoteVoice
+            pendingRemoteVoice = null
+            if (granted && callback != null) {
+                launchRemoteVoice(callback)
+            } else if (!granted) {
+                Toast.makeText(this, "没有麦克风权限，先在系统设置里允许录音；也可以直接打字发给电视", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == aiVoicePermissionRequest) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
             Toast.makeText(
@@ -10045,6 +10750,27 @@ class MainActivity : Activity() {
                             .getOrElse { false }
                     main.post {
                         Toast.makeText(this, if (ok) "备份已导出" else "备份写入失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            return
+        }
+        if (requestCode == logExportRequest) {
+            val text = pendingLogExport
+            pendingLogExport = null
+            val uri = data?.data
+            if (resultCode == RESULT_OK && text != null && uri != null) {
+                io.execute {
+                    val ok =
+                        runCatching {
+                                contentResolver.openOutputStream(uri)?.use {
+                                    it.write(text.toByteArray(Charsets.UTF_8))
+                                } ?: error("无法写入文件")
+                                true
+                            }
+                            .getOrElse { false }
+                    main.post {
+                        Toast.makeText(this, if (ok) "日志已导出，把文件发过来即可" else "日志写入失败", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -10085,6 +10811,63 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == reservationExportRequest) {
+            val json = pendingReservationExport
+            pendingReservationExport = null
+            val uri = data?.data
+            if (resultCode == RESULT_OK && json != null && uri != null) {
+                io.execute {
+                    val ok =
+                        runCatching {
+                            contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } ?: error("无法写入")
+                            true
+                        }.getOrDefault(false)
+                    main.post {
+                        Toast.makeText(this, if (ok) "预约备份已导出" else "预约备份写入失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            return
+        }
+        if (requestCode == reservationImportRequest) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                io.execute {
+                    val text =
+                        runCatching {
+                            contentResolver.openInputStream(uri)?.use { input ->
+                                val bytes = input.readBytes()
+                                require(bytes.size <= 1024 * 1024) { "文件过大" }
+                                String(bytes, Charsets.UTF_8)
+                            } ?: error("无法读取")
+                        }.getOrNull()
+                    val merged = text?.let { runCatching { reservations.merge(it) }.getOrNull() }
+                    main.post {
+                        if (merged == null) {
+                            Toast.makeText(this, "预约备份无法识别", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this, "已恢复，共 $merged 部预约", Toast.LENGTH_SHORT).show()
+                            showCatalog()
+                        }
+                    }
+                }
+            }
+            return
+        }
+        if (requestCode == remoteVoiceRequest) {
+            val spoken =
+                if (resultCode == RESULT_OK)
+                    data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+                else ""
+            val callback = remoteVoiceCallback
+            remoteVoiceCallback = null
+            when {
+                spoken.isNotBlank() -> callback?.invoke(spoken)
+                resultCode == RESULT_OK -> Toast.makeText(this, "没听清，再说一次", Toast.LENGTH_SHORT).show()
+                else -> Toast.makeText(this, "语音识别没启动，可能没有语音服务；直接打字发给电视也行", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == aiVoiceRequest) {
             val spoken =
                 if (resultCode == RESULT_OK) {
@@ -10121,6 +10904,105 @@ class MainActivity : Activity() {
         openDetail(series, resume)
     }
 
+    /** 详情数据还没回来时的占位页：和真详情同一套排版，避免中间夹一张空白页。 */
+    private fun showDetailSkeleton(series: Series) {
+        releaseCatalogViews()
+        screen = "detail"
+        val phone = phoneUi()
+        val body = base(if (phone) null else "剧集详情")
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        val page = column()
+        scroll.addView(page, android.widget.FrameLayout.LayoutParams(-1, -2))
+        body.addView(scroll, lp(-1, 0).apply { weight = 1f })
+        if (phone) body.setPadding(0, 0, 0, 0)
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = if (phone) 0 else 7)
+            clipToOutline = true
+        }
+        loadCover(image, series.cover)
+        if (phone) {
+            val coverFrame = FrameLayout(this)
+            val coverHeight = minOf(dp(360), (resources.displayMetrics.heightPixels * 0.40f).toInt())
+            coverFrame.addView(image, FrameLayout.LayoutParams(-1, -1))
+            val shade = View(this).apply {
+                val bg = TvStyle.background
+                val mid = Color.argb(150, Color.red(bg), Color.green(bg), Color.blue(bg))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.BOTTOM_TOP,
+                    intArrayOf(bg, mid, Color.argb(0, Color.red(bg), Color.green(bg), Color.blue(bg))),
+                )
+            }
+            coverFrame.addView(shade, FrameLayout.LayoutParams(-1, dp(170)).apply { gravity = Gravity.BOTTOM })
+            coverFrame.addView(
+                TvTextView(this).apply {
+                    text = "‹"
+                    textSize = UiType.snap(20f)
+                    setTextColor(TvStyle.text)
+                    gravity = Gravity.CENTER
+                    background = TvStyle.glass(this@MainActivity, radius = 20)
+                    isClickable = true
+                    contentDescription = "返回"
+                    setOnClickListener { goBack() }
+                },
+                FrameLayout.LayoutParams(dp(40), dp(40)).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    leftMargin = dp(14)
+                    topMargin = statusBarInset() + dp(8)
+                },
+            )
+            page.addView(coverFrame, lp(-1, coverHeight))
+        } else {
+            val hero = row().apply { gravity = Gravity.TOP; setPadding(0, dp(12), 0, dp(12)) }
+            hero.addView(image, lp(dp(300), dp(400)).apply { rightMargin = dp(28) })
+            hero.addView(
+                column().apply {
+                    addView(text(series.title, 26f, TvStyle.text).apply { typeface = TvType.strong })
+                    addView(text("正在加载剧集…", 14f, muted).apply { setPadding(0, dp(14), 0, 0) })
+                },
+                lp(0, -2).apply { weight = 1f },
+            )
+            page.addView(hero, lp(-1, -2))
+        }
+        if (phone) {
+            val info = column().apply { setPadding(dp(16), dp(8), dp(16), 0) }
+            info.addView(text(series.title, 24f, TvStyle.text).apply { typeface = TvType.strong })
+            if (series.tags.isNotBlank()) {
+                info.addView(text(series.tags, 13f, muted).apply {
+                    setPadding(0, dp(6), 0, 0)
+                    maxLines = 1
+                })
+            }
+            if (series.description.isNotBlank()) {
+                info.addView(text(series.description, 13f, muted).apply {
+                    setPadding(0, dp(10), 0, 0)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+            info.addView(
+                TvTextView(this).apply {
+                    text = "▶ 立即播放"
+                    textSize = UiType.snap(16f)
+                    gravity = Gravity.CENTER
+                    typeface = TvType.strong
+                    setTextColor(Color.rgb(13, 16, 22))
+                    background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = TvStyle.RADIUS_FULL)
+                    isClickable = true
+                    contentDescription = "剧集加载中"
+                    setOnClickListener { android.widget.Toast.makeText(this@MainActivity, "剧集还在加载，稍等一下", android.widget.Toast.LENGTH_SHORT).show() }
+                },
+                lp(-1, dp(48)).apply { topMargin = dp(14) },
+            )
+            info.addView(text("正在加载剧集…", 13f, muted).apply { setPadding(0, dp(22), 0, dp(18)) })
+            page.addView(info, lp(-1, -2))
+        }
+        if (!phone) {
+            val loading = text("正在加载剧集…", 15f, muted).apply { setPadding(dp(24), dp(12), 0, dp(12)) }
+            page.addView(loading, lp(-1, -2))
+        }
+    }
+
     private fun openDetail(
         series: Series,
         resume: Boolean = false,
@@ -10154,8 +11036,9 @@ class MainActivity : Activity() {
         directPlayback = resume && !fromHome
         detail = null
         synopsisExpanded = false
-        val body = base(series.title)
-        message(body, "正在加载剧集…")
+        // 点海报就直接进详情页骨架：封面、标题、简介、播放按钮立刻在位，只有选集区在补。
+        // 以前这里先甩一张“正在加载剧集…”的空白页，等网络回来再整页换成详情，看起来就是两页连跳。
+        showDetailSkeleton(series)
         work(
             { repository.detail(series.id) },
             { result ->
@@ -10215,7 +11098,8 @@ class MainActivity : Activity() {
                 playEpisode(target.index, target.position, autoplay = detailAutoplay)
             },
             { problem ->
-                error(body, problem) {
+                val failBody = base(series.title)
+                error(failBody, problem) {
                     if (cloudProgress != null && accountScope != cloudAccount.historyScope)
                         showCatalog()
                     else openDetail(series, resume, detailAutoplay, cloudProgress, fromRelated, fromHome, fromPhone)
@@ -10581,34 +11465,59 @@ class MainActivity : Activity() {
         val primary = if (phone) listOf(play) else listOf(play, detailComments)
         play.setTextColor(if (phone) Color.rgb(13, 16, 22) else accent)
         if (!phone) {
+            // 静止时是描边胶囊，只有拿到遥控器焦点才填强调色，避免详情页一进来就被红块吸走视线。
+            fun paintPrimary(v: View, focused: Boolean) {
+                v.background =
+                    TvStyle.shape(
+                        this@MainActivity,
+                        if (focused) accent else Color.argb(26, 255, 255, 255),
+                        border = accent,
+                        radius = TvStyle.RADIUS_FULL,
+                    )
+                (v as? TextView)?.setTextColor(if (focused) Color.rgb(13, 16, 22) else accent)
+            }
+            paintPrimary(play, false)
+            play.setOnFocusChangeListener { v, focused -> paintPrimary(v, focused) }
+        }
+        if (!phone) {
             secondaryActions.forEach {
                 it.textSize = UiType.snap(13f)
                 it.setTextColor(muted)
             }
         }
+        // 详情页焦点一条直线：主操作行 → 功能行 → 当前集。选集区不再把上键交给分页条，
+        // 否则焦点卡在右栏网格里回不到左边的“继续第 N 集 / 评论 / 下载”。
+        val currentCell = episodes.getOrNull(continueTarget.index - group * 20)
+        val focusTarget: View = currentCell ?: (groupButtons.getOrNull(group) ?: play)
         producerButton.nextFocusDownId = play.id
         primary.forEachIndexed { i, v ->
             v.nextFocusUpId = producerButton.id
             v.nextFocusLeftId = primary.getOrNull(i - 1)?.id ?: v.id
             v.nextFocusRightId = primary.getOrNull(i + 1)?.id ?: v.id
-            v.nextFocusDownId = secondaryActions[minOf(i, secondaryActions.lastIndex)].id
+            v.nextFocusDownId = secondaryActions.getOrNull(i)?.id ?: focusTarget.id
         }
         secondaryActions.forEachIndexed { i, v ->
             v.nextFocusUpId = primary[minOf(i, primary.lastIndex)].id
             v.nextFocusLeftId = secondaryActions.getOrNull(i - 1)?.id ?: v.id
             v.nextFocusRightId = secondaryActions.getOrNull(i + 1)?.id ?: v.id
-            v.nextFocusDownId = groupButtons[group].id
+            v.nextFocusDownId = focusTarget.id
         }
         groupButtons.forEachIndexed { index, item ->
             item.nextFocusLeftId = groupButtons.getOrNull(index - 1)?.id ?: item.id
             item.nextFocusRightId = groupButtons.getOrNull(index + 1)?.id ?: jump.id
-            item.nextFocusUpId = secondaryActions.first().id
+            item.nextFocusUpId = play.id
             item.nextFocusDownId = episodes.firstOrNull()?.id ?: item.id
         }
         jump.nextFocusLeftId = groupButtons.last().id
-        jump.nextFocusUpId = secondaryActions.last().id
+        jump.nextFocusUpId = play.id
         jump.nextFocusDownId = episodes.firstOrNull()?.id ?: jump.id
-        episodes.take(10).forEach { it.nextFocusUpId = groupButtons[group].id }
+        // 网格第一排按上直接回主按钮；其余行仍在本排上移。
+        episodes.take(10).forEach { it.nextFocusUpId = play.id }
+        currentCell?.let { cell ->
+            // 当前集向上一层就能摸到“继续第 N 集”，不用绕过右侧分页条。
+            val rowIndex = episodes.indexOf(cell)
+            if (rowIndex >= 10) cell.nextFocusUpId = episodes[rowIndex - 10].id
+        }
         lateinit var section: RelatedWorksView
         fun loadRelated(force: Boolean = false) {
             section.loading()
@@ -10700,19 +11609,13 @@ class MainActivity : Activity() {
                 !cloudAccount.favoriteState().loading
         )
             cloudAccount.refreshFavorites()
-        if (focusEpisode)
-            episodes
-                .getOrNull((episodeIndex - group * 20).coerceIn(0, episodes.lastIndex))
-                ?.requestFocus()
-        else play.requestFocus()
+        // 从播放页返回也把焦点交给“继续第 N 集”：主操作一眼可达，按一下下键就到当前集，
+        // 不再一回来就落在选集网格里出不去。
+        play.requestFocus()
     }
 
     /** 详情页云预约：只预约同剧下一季仍待上线的作品，不让用户先翻到账户页。 */
     private fun openCloudReservation(series: Series, anchor: View) {
-        if (!cloudAccount.signedIn) {
-            cloudAccount.show()
-            return
-        }
         work(
             { repository.related(series.id) },
             { rows ->
@@ -10723,18 +11626,24 @@ class MainActivity : Activity() {
                         "《${series.title}》暂时没有待上线的下一季；已上线剧集可直接观看。",
                         anchor,
                     )
-                } else {
-                    val toast = { message: String ->
-                        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                } else if (reservations.isReserved(next.series.id)) {
+                    tvTools.confirm(
+                        "取消预约",
+                        "《${next.series.title}》已预约，上线后会在这台设备上提醒你。确定取消？",
+                        anchor,
+                    ) {
+                        reservations.cancel(next.series.id)
+                        if (cloudAccount.signedIn)
+                            cloudAccount.cancelReservation(next.series.id) { }
+                        Toast.makeText(this, "已取消预约", Toast.LENGTH_SHORT).show()
                     }
-                    if (cloudAccount.reservationLabel(next) == "已预约") {
-                        tvTools.confirm(
-                            "取消云预约",
-                            "《${next.series.title}》已预约，上线后会提醒你。确定取消？",
-                            anchor,
-                        ) { cloudAccount.cancelReservation(next.series.id, toast) }
+                } else {
+                    // 本机记一份，没登录也能提醒；登录了再顺手同步到官方账号。
+                    reservations.reserve(next.series, note = "《${next.series.title}》上线提醒")
+                    if (cloudAccount.signedIn) {
+                        cloudAccount.reserve(next) { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
                     } else {
-                        cloudAccount.reserve(next, toast)
+                        Toast.makeText(this, "已预约，上线后本机提醒（无需登录）", Toast.LENGTH_SHORT).show()
                     }
                 }
             },
@@ -10754,6 +11663,7 @@ class MainActivity : Activity() {
         automaticNext: Boolean = false,
         recreateView: Boolean = false,
     ) {
+        lastOpenedMpvUrl = null
         val keepOverlayHidden = screen == "player" && !panel && hud.visibility != View.VISIBLE
         val seamlessNext = automaticNext && library.seamlessPlayback
         val restoreControls = automaticNext && !seamlessNext && panel && !playError
@@ -10907,8 +11817,9 @@ class MainActivity : Activity() {
         if (!reuse) {
             root.removeAllViews()
             root.setBackgroundColor(Color.BLACK)
+            // 画质增强走 GL 特效链，必须用 TextureView 输出；布局里已固定 texture_view。
             val view =
-                PlayerView(this).apply {
+                (layoutInflater.inflate(R.layout.video_player, root, false) as PlayerView).apply {
                     useController = false
                     resizeMode = frameResizeMode()
                     isFocusable = false
@@ -10917,6 +11828,7 @@ class MainActivity : Activity() {
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                 }
             playerView = view
+            applyVideoEnhance(player)
             root.addView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
             view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 applyVideoRotation()
@@ -11192,6 +12104,27 @@ class MainActivity : Activity() {
             }
             root.addView(hudHost, FrameLayout.LayoutParams(-1, -1))
             hudHost.addView(hud, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            // 播放页调试浮层：只在设置里打开「播放页调试信息」时出现，不拦手势。
+            debugHud = TextView(this).apply {
+                textSize = 11f
+                setTextColor(0xFFB9F6CA.toInt())
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                typeface = android.graphics.Typeface.MONOSPACE
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(0x99000000.toInt())
+                }
+                isClickable = false
+                visibility = View.GONE
+            }
+            root.addView(
+                debugHud,
+                FrameLayout.LayoutParams(-2, -2).apply {
+                    gravity = Gravity.TOP or Gravity.END
+                    topMargin = dp(if (phoneUi()) 56 else 10)
+                    rightMargin = dp(10)
+                },
+            )
         }
         updatePlayerHeading()
         playbackText.text = preparingPlaybackText(recoveryDisplayActive, lastPlaybackFailure, false)
@@ -11208,7 +12141,8 @@ class MainActivity : Activity() {
         }
         transportPlay = null
         sleepButton = null
-        if (restoreControls || (phoneUi() && !hideAutoplayOverlay)) {
+        suppressControlsUntilFirstFrame = hideAutoplayOverlay || seamlessNext || keepOverlayHidden
+        if (restoreControls || (phoneUi() && !hideAutoplayOverlay && !suppressControlsUntilFirstFrame)) {
             showPanel()
             if (restoreControls && restoreControlTag != null)
                 controls.findViewWithTag<View>(restoreControlTag)?.requestFocus()
@@ -11555,14 +12489,27 @@ class MainActivity : Activity() {
             .build()
 
     private fun episodeSource(remote: RemoteVideo?, id: String, localFile: java.io.File? = null): MediaSource {
+        val uri = if (localFile != null) Uri.fromFile(localFile) else Uri.parse("hongguotv://episode/$id")
+        val streamUrl = remote?.info?.url.orEmpty()
+        val hls = streamUrl.contains(".m3u8", ignoreCase = true)
+        val sniff = localFile == null && sniffEpisodeId == id
         val item = MediaItem.Builder()
             .setMediaId(id)
-            .setUri(if (localFile != null) Uri.fromFile(localFile) else Uri.parse("hongguotv://episode/$id"))
-            .setMimeType(MimeTypes.VIDEO_MP4)
+            .setUri(uri)
+            .apply {
+                // 第一次按 MP4 走；解析失败后这一次不给 MIME，让解析器自己嗅探容器（TS/FLV/MP4 都能认）。
+                if (hls) setMimeType(MimeTypes.APPLICATION_M3U8)
+                else if (!sniff) setMimeType(MimeTypes.VIDEO_MP4)
+            }
             .build()
         if (localFile != null) {
             return ProgressiveMediaSource.Factory(DefaultDataSource.Factory(this))
                 .createMediaSource(item)
+        }
+        if (hls) {
+            return androidx.media3.exoplayer.hls.HlsMediaSource.Factory(
+                DefaultDataSource.Factory(this),
+            ).createMediaSource(item)
         }
         return playbackSourceFactory { VideoDataSource(requireNotNull(remote) { "远程视频未打开" }) }
             .createMediaSource(item)
@@ -11815,6 +12762,11 @@ class MainActivity : Activity() {
         currentTrack = opened.track
         currentRendition = opened.rendition
         currentTiers = opened.tiers
+        // 本地文件无需二次解密，直接交给 MPV；在线档位只在没有独立 key 时可用，
+        // 否则 MPV 拿到的会是加密流，硬塞进去只会得到黑屏。
+        val mpvRendition = opened.rendition
+        lastOpenedMpvUrl = opened.localFile?.absolutePath
+            ?: mpvRendition?.url?.takeIf { mpvRendition.key == null }
     }
 
     private fun lowerSoftwareVideoQuality(p: ExoPlayer) {
@@ -11866,6 +12818,7 @@ class MainActivity : Activity() {
                     it.preloadConfiguration = ExoPlayer.PreloadConfiguration(2_000_000L)
                     it.addListener(bufferingIndicator)
                     playerView?.player = it
+                    applyVideoEnhance(it)
                     it.setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(C.USAGE_MEDIA)
@@ -12235,6 +13188,20 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    /** 把当前片源交给可选 MPV 内核；弹幕、下载等仍回主播放器处理。 */
+    private fun launchMpvFallback(url: String) {
+        val title = detail?.series?.title.orEmpty().ifBlank { "MPV 播放" }
+        val episode = (episodeIndex + 1).takeIf { it > 0 } ?: 1
+        startActivity(
+            android.content.Intent(this, com.hongguotv.nativeapp.mpv.MpvPlayerActivity::class.java)
+                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_URL, url)
+                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_TITLE, "$title · 第${episode}集")
+                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_EPISODE, episode)
+                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_POSITION, retryPosition.coerceAtLeast(0))
+                .putExtra(com.hongguotv.nativeapp.mpv.MpvPlayerActivity.EXTRA_PHONE, phoneUi()),
+        )
+    }
+
     private fun playerFailure(problem: Throwable) {
         // 已稳定出画面后的新故障开启新的快速恢复窗口，不能沿用几分钟前的启动截止时间。
         if (!waitingForFirstFrame && !playError) {
@@ -12243,7 +13210,8 @@ class MainActivity : Activity() {
             recovery.reset()
         }
         waitForEmptyPlaybackModels = hasEmptyPlaybackModels(problem)
-        lastPlaybackFailure = playbackFailureSummary(problem)
+        lastPlaybackFailure =
+            listOfNotNull(playbackFailureSummary(problem), hevcSoftwareHint(problem, this)).joinToString("\n")
         lastPlaybackDetail = diagnosticDetail(problem)
         val routeRelatedFailure =
             waitForEmptyPlaybackModels ||
@@ -12294,6 +13262,19 @@ class MainActivity : Activity() {
                 return
             }
         }
+        // 解析失败（容器/轨道认不出）时先按容器嗅探重试一次：有些 TS/FLV 流写成 MP4
+        // 会让解析器直接放弃，去掉 MIME 交给 sniff 反而能播。
+        if (!noPlayableQuality && problem is PlaybackException &&
+            problem.errorCode in 2000..2999
+        ) {
+            val current = detail?.episodes?.getOrNull(episodeIndex)
+            if (current != null && sniffEpisodeId != current) {
+                sniffEpisodeId = current
+                android.util.Log.w("HongguoTV", "Parsing failed; retrying with container sniffing")
+                playEpisode(episodeIndex, retryPosition, retryAutoplay)
+                return
+            }
+        }
         // 伴机兜底：bytevc2 锁定集（阶梯耗尽）或硬解失败时，面板展示前先试一次局域网伴机
         // 转码；成功则把当前播放器切到伴机 HLS，失败原样落入下方错误面板，行为向后兼容。
         val relayEligible =
@@ -12331,12 +13312,23 @@ class MainActivity : Activity() {
         val actions = row()
         controls.addView(actions)
         val retryButton = addButton(actions, "立即重试") { playEpisode(episodeIndex, retryPosition, retryAutoplay) }
+        if (decoding || noPlayableQuality) {
+            // 解码类失败直接给一键软解，不再让用户去设置里翻两级；观看进度原样带回。
+            addButton(actions, "软解重试") {
+                library.videoDecoderMode = VideoDecoderMode.SOFTWARE_ONLY
+                softwareQualityLimitedEpisode = null
+                playEpisode(episodeIndex, retryPosition, retryAutoplay, recreateView = true)
+            }
+        }
         if (recovery.attempts == 0) retryButton.requestFocus()
         lowerTier?.let { lower ->
             addButton(actions, "尝试 ${lower}P") {
                 library.maxQuality = lower
                 playEpisode(episodeIndex, retryPosition, retryAutoplay)
             }
+        }
+        lastOpenedMpvUrl?.takeIf { it.isNotBlank() }?.let { mpvUrl ->
+            addButton(actions, "MPV 内核播放") { launchMpvFallback(mpvUrl) }
         }
         addButton(actions, "返回选集") { returnToDetail(true) }
         addButton(actions, "查看错误详情") { tvTools.info("播放诊断", playbackDiagnostics().trim(), currentFocus) }
@@ -12421,6 +13413,10 @@ class MainActivity : Activity() {
         if (hideAutoplayOverlay && !panel && !playerModalOpen()) {
             hideAutoplayOverlay = false
             hidePlaybackOverlay()
+        } else if (!panel && suppressControlsUntilFirstFrame) {
+            // 自动换集：首帧后保持干净画面，不要弹出进度条。
+            suppressControlsUntilFirstFrame = false
+            hidePlaybackOverlay()
         } else if (!panel) showPanel() else showHud()
     }
 
@@ -12461,7 +13457,9 @@ class MainActivity : Activity() {
         updatePlaybackInfo()
         updatePlaybackText()
         main.removeCallbacks(hideHud)
-        if (player?.isPlaying == true && !playerControlsOpen() && !playerModalOpen())
+        ensurePlayerUiWatchdog()
+        markPlayerUiInteraction()
+        if (library.autoHideControls && !playerControlsOpen() && !playerModalOpen() && !playError)
             main.postDelayed(hideHud, library.playerAutoHideSeconds * 1000L)
     }
 
@@ -12485,10 +13483,12 @@ class MainActivity : Activity() {
             val portraitPhone = phoneUi() &&
                 resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
             val topBandStart = dp(94)
-            if (portraitPhone && top > topBandStart + dp(48)) {
+            val area = social.areaPreference()
+            if (area == "auto" && portraitPhone && top > topBandStart + dp(48)) {
                 // 竖屏横版视频：顶部标题下方到画面上沿都是黑边，弹幕放这里，避开画面和字幕。
                 social.setTopBand(topBandStart, top - dp(10))
             } else {
+                // 用户选了上/中/下，或不是竖屏：把整块画面带交给弹幕层，由它按三分之一分块。
                 social.setBand(top, bottom)
             }
             // 竖屏时把控制面板贴到画面下沿，避免屏幕底部留下整块空黑；横屏仍贴屏幕底部。
@@ -12553,6 +13553,30 @@ class MainActivity : Activity() {
     }
 
     /** 控制条收起时，在左上角保留设置里勾选的播放信息；控制条展开时交给原来的标题和面板。 */
+    private fun debugHudEnabled(): Boolean =
+        runCatching { getSharedPreferences("diag", 0).getBoolean("hudinfo", false) }.getOrDefault(false)
+
+    /** 播放页叠码率/帧率/丢帧，仅调试开关打开时显示。 */
+    private fun updateDebugHud() {
+        if (!::debugHud.isInitialized) return
+        val p = player
+        if (screen != "player" || p == null || inPip() || !debugHudEnabled() || playError) {
+            debugHud.visibility = View.GONE
+            return
+        }
+        val format = p.videoFormat
+        val counters = p.videoDecoderCounters?.also { it.ensureUpdated() }
+        val width = format?.width?.takeIf { it > 0 } ?: p.videoSize.width
+        val height = format?.height?.takeIf { it > 0 } ?: p.videoSize.height
+        val fps = format?.frameRate?.takeIf { it > 0f } ?: 0f
+        val mbps = (format?.bitrate?.takeIf { it > 0 } ?: 0) / 1_000_000.0
+        debugHud.text =
+            String.format(Locale.US, "%d×%d  %.0ffps  %.2fMbps\n", width, height, fps, mbps) +
+                "缓冲 ${p.totalBufferedDuration / 1000}s  丢帧 ${counters?.droppedBufferCount ?: 0}\n" +
+                "网速 ${formatBitrate(bandwidthMeter?.bitrateEstimate ?: 0L)}  ${if (p.isPlaying) "播放中" else "暂停"}"
+        debugHud.visibility = View.VISIBLE
+    }
+
     private fun updatePlaybackInfo() {
         val box = playbackInfo ?: return
         val controlsUp =
@@ -12629,11 +13653,10 @@ class MainActivity : Activity() {
 
     private fun requestPlayback(play: Boolean) {
         if (play && Build.VERSION.SDK_INT >= 33 && !notificationPermissionAsked &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
+            !PermissionGate.granted(this, PermissionGate.Kind.NOTIFY)
         ) {
             notificationPermissionAsked = true
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9102)
+            ensurePermission(PermissionGate.Kind.NOTIFY) {}
         }
         requestedAutoplay = play
         pausedForLifecycle = !play
@@ -12926,9 +13949,10 @@ class MainActivity : Activity() {
                 hidePanel()
             }.apply {
                 transportPlay = this
+                // 播放键用强调色实心，和其余深色胶囊拉开层级；米黄主题下也依然是唯一的彩色按钮。
                 plateColor = Color.WHITE
                 iconInk = Color.rgb(13, 16, 22)
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = 27)
+                background = TvStyle.shape(this@MainActivity, accent, radius = 27)
             }
         transport("快进 10 秒", "seek-forward") { seekTo(currentPosition() + 10_000) }
         transport("下一集", "next") { playSelectedEpisode(episodeIndex + 1) }
@@ -12942,21 +13966,22 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 setPadding(dp(16), dp(9), dp(16), dp(9))
+                // 播放页固定深色底座：无论浏览页用深色还是米黄，控制条都不能出现白底白字。
                 background = TvStyle.shape(
                     this@MainActivity,
-                    if (TvStyle.isLight) Color.argb(226, 255, 255, 255) else Color.argb(208, 32, 30, 30),
-                    border = if (TvStyle.isLight) Color.argb(40, 30, 26, 22) else Color.argb(50, 255, 255, 255),
+                    Color.argb(208, 32, 30, 30),
+                    border = Color.argb(50, 255, 255, 255),
                     radius = TvStyle.RADIUS_FULL,
                 )
-                setTextColor(TvStyle.text)
+                setTextColor(Color.WHITE)
                 setOnFocusChangeListener { view, focused ->
                     view.background = TvStyle.shape(
                         this@MainActivity,
-                        if (focused) TvStyle.text else if (TvStyle.isLight) Color.argb(226, 255, 255, 255) else Color.argb(208, 32, 30, 30),
-                        border = if (focused) TvStyle.text else if (TvStyle.isLight) Color.argb(40, 30, 26, 22) else Color.argb(50, 255, 255, 255),
+                        if (focused) Color.WHITE else Color.argb(208, 32, 30, 30),
+                        border = if (focused) Color.WHITE else Color.argb(50, 255, 255, 255),
                         radius = TvStyle.RADIUS_FULL,
                     )
-                    setTextColor(if (focused) TvStyle.background else TvStyle.text)
+                    setTextColor(if (focused) Color.rgb(13, 16, 22) else Color.WHITE)
                 }
                 setOnClickListener { action() }
                 bar.addView(this, LinearLayout.LayoutParams(-2, dp(UiSize.CONTROL)).apply { leftMargin = dp(8) })
@@ -12974,7 +13999,26 @@ class MainActivity : Activity() {
             showQualityPicker(picture, true)
         }
         lateinit var danmaku: TextView
-        danmaku = chip("弹幕", "danmaku") { social.settings(danmaku) }
+        fun paintDanmakuChip() {
+            val on = social.isEnabled()
+            danmaku.text = if (on) "弹幕·开" else "弹幕·关"
+            danmaku.alpha = if (on) 1f else 0.6f
+        }
+        danmaku = chip("弹幕·开", "danmaku") {
+            // 一键开关，不弹菜单；设置入口收进长按和“设置”面板。
+            social.setEnabled(!social.isEnabled())
+            paintDanmakuChip()
+            Toast.makeText(
+                this@MainActivity,
+                if (social.isEnabled()) "弹幕已开启" else "弹幕已关闭",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+        danmaku.setOnLongClickListener {
+            social.settings(danmaku)
+            true
+        }
+        paintDanmakuChip()
         lateinit var episodes: TextView
         episodes = chip("选集", "episodes") { showEpisodePanel(episodes) }
         lateinit var settings: TextView
@@ -13006,7 +14050,11 @@ class MainActivity : Activity() {
     }
 
     private fun showPanel() {
+        suppressControlsUntilFirstFrame = false
+        hideAutoplayOverlay = false
         cancelPanelAutoHide()
+        ensurePlayerUiWatchdog()
+        markPlayerUiInteraction()
         seasonBanner?.visibility = View.GONE
         if (playError || recoveryDisplayActive) return
         if (episodePanel != null) { showHud(); return }
@@ -13075,7 +14123,7 @@ class MainActivity : Activity() {
                 transportPlay = it
                 it.plateColor = Color.WHITE
                 it.iconInk = Color.rgb(13, 16, 22)
-                it.background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = 24)
+                it.background = TvStyle.shape(this@MainActivity, accent, radius = 24)
             }
         item("快进 10 秒", "seek-forward") { seekTo(currentPosition() + 10_000) }
         item("下一集", "next") { playSelectedEpisode(episodeIndex + 1) }
@@ -13178,7 +14226,7 @@ class MainActivity : Activity() {
                 transportPlay = it
                 it.plateColor = Color.WHITE
                 it.iconInk = Color.rgb(13, 16, 22)
-                it.background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = TvStyle.RADIUS_FULL)
+                it.background = TvStyle.shape(this@MainActivity, accent, radius = TvStyle.RADIUS_FULL)
             }
         icon("next", "下一集", 40) { playSelectedEpisode(episodeIndex + 1) }
         lateinit var speed: TextView
@@ -13227,7 +14275,7 @@ class MainActivity : Activity() {
                 tag = "danmaku-toggle"
                 isFocusable = false
                 setOnClickListener {
-                    socialPrefs.edit().putBoolean("enabled", !socialPrefs.getBoolean("enabled", true)).apply()
+                    social.setEnabled(!social.isEnabled())
                     paintDanmakuToggle()
                 }
             }
@@ -13264,16 +14312,15 @@ class MainActivity : Activity() {
         cancelPanelAutoHide()
         if (!library.autoHideControls) return
         val runnable = Runnable {
-            if (screen == "player" && panel && episodePanel == null && !playError &&
-                (phoneUi() || player?.isPlaying == true)
-            ) {
+            // 暂停 / 播放任意状态都收：手离开遥控器或屏幕就不再留一层半透明菜单。
+            if (screen == "player" && panel && episodePanel == null && !playError && !playerModalOpen()) {
                 hidePanel()
                 // 超时后连标题/进度一起收掉，避免只剩半层界面。
                 hidePlaybackOverlay()
             }
         }
         panelAutoHide = runnable
-        main.postDelayed(runnable, 5_000)
+        main.postDelayed(runnable, library.playerAutoHideSeconds * 1000L)
     }
 
     private fun cancelPanelAutoHide() {
@@ -13307,6 +14354,7 @@ class MainActivity : Activity() {
         val options = mutableListOf(
             "清晰度 ${library.maxQuality}P", "解码方式 ${library.videoDecoderMode.label}",
             "画面 ${library.frameMode.label}",
+            "画质增强 ${library.videoEnhance.label}",
             "定时 ${sleepTimer.label()}", "从头播放", "高级设置",
             "常驻播放进度 ${if (library.alwaysShowProgress) "开启" else "关闭"}",
             "播放信息",
@@ -13327,11 +14375,12 @@ class MainActivity : Activity() {
                     0 -> showQualityPicker(anchor, true)
                     1 -> showVideoDecoderPicker(anchor, true)
                     2 -> showFramePicker(anchor, true)
-                    3 -> showSleepPicker(anchor)
-                    4 -> { seekTo(0); hidePanel() }
-                    5 -> showAdvancedPlaybackSettings(anchor)
-                    6 -> { library.alwaysShowProgress = !library.alwaysShowProgress; updatePersistentProgress(); showPlaybackSettings(anchor) }
-                    7 -> {
+                    3 -> showVideoEnhancePicker(anchor)
+                    4 -> showSleepPicker(anchor)
+                    5 -> { seekTo(0); hidePanel() }
+                    6 -> showAdvancedPlaybackSettings(anchor)
+                    7 -> { library.alwaysShowProgress = !library.alwaysShowProgress; updatePersistentProgress(); showPlaybackSettings(anchor) }
+                    8 -> {
                         val format = if (playbackReady) player?.videoFormat else null
                         val decoder = if (playbackReady) playerDiagnostics?.videoDecoder else null
                         tvTools.info("播放信息", playbackVideoInfo(quality, format, decoder), anchor)
@@ -13415,13 +14464,19 @@ class MainActivity : Activity() {
     }
 
     private fun showAdvancedPlaybackSettings(anchor: TextView) {
-        tvTools.choose("高级设置", listOf(
-            "伴机代解码 ${if (relayStore.enabled) "开" else "关"}", "重置设备能力记录",
-        ), anchor, { choice ->
+        // 伴机代解码要先在局域网里跑一台伴机程序，普通用户填不出地址，只会当成坏掉的开关。
+        // 只有已经配置过（填过地址或已开启）才显示，其余情况藏起来。
+        val relayConfigured = relayStore.enabled || relayStore.host.isNotBlank()
+        val options = mutableListOf<String>()
+        if (relayConfigured) options += "伴机代解码 ${if (relayStore.enabled) "开" else "关"}"
+        val resetIndex = options.size.also { options += "重置设备能力记录" }
+        val relayIndex = if (relayConfigured) 0 else -1
+        tvTools.choose("高级设置", options, anchor, { choice ->
             main.post {
-                if (screen == "player" && anchor.isAttachedToWindow) when (choice) {
-                    0 -> showRelaySettings(anchor) { showAdvancedPlaybackSettings(anchor) }
-                    1 -> {
+                if (screen != "player" || !anchor.isAttachedToWindow) return@post
+                when {
+                    choice == relayIndex -> showRelaySettings(anchor) { showAdvancedPlaybackSettings(anchor) }
+                    choice == resetIndex -> {
                         val count = CodecCapabilities.learnedCount()
                         CodecCapabilities.resetLearned()
                         playbackText.text = if (count > 0) "已清除 $count 条设备能力记录" else "暂无设备能力记录"
@@ -13446,6 +14501,31 @@ class MainActivity : Activity() {
             }
         }, selected = library.videoDecoderMode.ordinal,
             onBack = if (inPlayer) ({ showPlaybackSettings(anchor) }) else null)
+    }
+
+    private fun showVideoEnhancePicker(anchor: TextView) {
+        val modes = VideoEnhanceMode.entries
+        tvTools.choose("画质增强", modes.map { it.label }, anchor, { choice ->
+            val mode = modes[choice]
+            if (mode != library.videoEnhance) {
+                library.videoEnhance = mode
+                val ok = VideoEnhanceEffect.apply(player, mode)
+                if (screen == "player") {
+                    showGestureHud(
+                        when {
+                            mode == VideoEnhanceMode.OFF -> "画质增强已关闭"
+                            ok -> "画质增强 · ${mode.label}"
+                            else -> "当前设备不支持 GL 特效，已保持原画"
+                        },
+                    )
+                }
+            }
+            if (screen == "player" && anchor.isAttachedToWindow) showPlaybackSettings(anchor)
+        }, selected = library.videoEnhance.ordinal, onBack = { showPlaybackSettings(anchor) })
+    }
+
+    private fun applyVideoEnhance(target: ExoPlayer?) {
+        VideoEnhanceEffect.apply(target, library.videoEnhance)
     }
 
     private fun showSpeedPicker(anchor: TextView, inPlayer: Boolean = true) {
@@ -14012,32 +15092,44 @@ class MainActivity : Activity() {
             showCatalog()
             return
         }
-        // 手机在任一顶层主页面（发现/排行榜/追剧/最近观看/设置）按返回都直接退出，
-        // 不再只在发现页生效；设置子页仍先退回设置列表。
-        if (
-            screen == "catalog" && phoneUi() && collection == null &&
-                phoneSettingsDetail == null && (tab == 0 || tab == 2 || tab == 3 || tab == 4 || tab == 6)
-        ) {
-            exitApp()
-            return
-        }
-        // 电视：顶层主页面（发现/排行榜/追剧/最近观看）无论在导航栏还是内容卡片上，
-        // 返回都直接退出；设置只在根分组 0 时退出，子分组仍先退回设置分类。
-        if (
-            screen == "catalog" && !phoneUi() && collection == null &&
-                (tab == 0 || tab == 2 || tab == 3 || tab == 4 || (tab == 6 && settingsGroup == 0))
-        ) {
-            exitApp()
-            return
-        }
-        if (screen == "catalog" && tab == 6) {
-            if (phoneUi() && phoneSettingsDetail != null) {
-                phoneSettingsDetail = null
-                showCatalog()
+        // 手机与电视统一层级：设置子页 → 设置首页；任一顶层主页面
+        // （找剧/排行榜/追剧/最近观看/预约/设置）→ 发现；在发现再按返回才退出。
+        if (screen == "catalog" && collection == null) {
+            if (tab == 6) {
+                if (phoneUi() && phoneSettingsDetail != null) {
+                    phoneSettingsDetail = null
+                    showCatalog()
+                    return
+                }
+                if (!phoneUi()) {
+                    // 电视：先收内容区的焦点，再回设置分类首页，最后才离开设置页。
+                    if (settingsRows.any { it.hasFocus() }) {
+                        settingsSidebar.getOrNull(settingsGroup)?.requestFocus()
+                        return
+                    }
+                    if (settingsGroup != 0) {
+                        settingsGroup = 0
+                        showCatalog()
+                        return
+                    }
+                }
+            }
+            val rootTab = tab in 0..6
+            if (rootTab) {
+                if (tab != 0) {
+                    switchTab(0)
+                    nav.getOrNull(0)?.requestFocus()
+                    return
+                }
+                if (phoneUi()) {
+                    // 手机：退到后台，保留播放与页面状态，不销毁进程。
+                    moveTaskToBack(true)
+                    return
+                }
+                // 电视：遥控器没有最近任务入口，弹确认框，默认焦点在「取消」。
+                showExitConfirm()
                 return
             }
-            if (settingsRows.any { it.hasFocus() }) { settingsSidebar.getOrNull(settingsGroup)?.requestFocus(); return }
-            if (settingsSidebar.any { it.hasFocus() }) { nav[6].requestFocus(); return }
         }
         if (screen == "catalog" && tab == 8) {
             if (!nav[8].hasFocus() && homeFeed?.back() == true) return
@@ -14103,6 +15195,85 @@ class MainActivity : Activity() {
         finishAndRemoveTask()
     }
 
+    /** 电视端退出确认：遥控器一次误按不会直接关掉，默认焦点在「取消」。 */
+    private fun showExitConfirm() {
+        if (exitConfirmDialog?.isShowing == true) return
+        val d = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
+        exitConfirmDialog = d
+        val scrim =
+            FrameLayout(this).apply {
+                setBackgroundColor(0xC8000000.toInt())
+                isClickable = true
+                setOnClickListener { d.dismiss() }
+            }
+        val panel =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = TvStyle.glass(this@MainActivity, radius = 26)
+                setPadding(dp(34), dp(26), dp(34), dp(24))
+                isClickable = true
+            }
+        panel.addView(
+            text("退出唐三果？", 21f, TvStyle.text).apply {
+                typeface = TvType.strong
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+        panel.addView(
+            text("退出后将停止当前播放", 13f, TvStyle.muted).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, 0)
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun actionButton(label: String, primary: Boolean, action: () -> Unit) =
+            TextView(this).apply {
+                text = label
+                textSize = UiType.snap(16f)
+                gravity = Gravity.CENTER
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                setTextColor(if (primary) Color.WHITE else TvStyle.text)
+                fun paint(focused: Boolean) {
+                    background =
+                        TvStyle.shape(
+                            this@MainActivity,
+                            if (focused || primary) TvStyle.accent else Color.TRANSPARENT,
+                            border = if (focused || primary) Color.TRANSPARENT else TvStyle.outline,
+                            radius = TvStyle.RADIUS_FULL,
+                        )
+                    setTextColor(if (focused || primary) Color.WHITE else TvStyle.text)
+                }
+                paint(primary)
+                onFocusChangeListener = View.OnFocusChangeListener { _, has -> paint(has) }
+                setOnClickListener {
+                    d.dismiss()
+                    action()
+                }
+            }
+        val cancel = actionButton("取消", true) {}
+        val quit = actionButton("退出", false) { exitApp() }
+        buttons.addView(cancel, LinearLayout.LayoutParams(0, dp(46), 1f))
+        buttons.addView(View(this), LinearLayout.LayoutParams(dp(12), 1))
+        buttons.addView(quit, LinearLayout.LayoutParams(0, dp(46), 1f))
+        panel.addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+        val panelLp =
+            FrameLayout.LayoutParams(dp(320), -2).apply { gravity = Gravity.CENTER }
+        scrim.addView(panel, panelLp)
+        d.setContentView(scrim)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setDimAmount(0f)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        }
+        d.setOnDismissListener { exitConfirmDialog = null }
+        d.show()
+        cancel.requestFocus()
+    }
+
     @Deprecated("TV remote back is handled through the activity")
     override fun onBackPressed() {
         handleBackRequest()
@@ -14112,7 +15283,10 @@ class MainActivity : Activity() {
         super.onUserInteraction()
         gradualPreloader?.yieldToUser()
         // 遥控器/触屏每有一下操作，5 秒自动收起重新计时。
-        if (screen == "player" && panel && !playError) schedulePanelAutoHide()
+        if (screen == "player") {
+            markPlayerUiInteraction()
+            ensurePlayerUiWatchdog()
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -14131,7 +15305,10 @@ class MainActivity : Activity() {
             if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
             playerShortcutKeys.remove(key)
         }
-        if (event.action == KeyEvent.ACTION_DOWN) gradualPreloader?.yieldToUser()
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            gradualPreloader?.yieldToUser()
+            if (screen == "player") markPlayerUiInteraction()
+        }
         if (screen == "player") {
             if (key == KeyEvent.KEYCODE_MENU) {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
@@ -14275,6 +15452,22 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // 从系统设置回来：权限补上了就继续刚才被打断的操作。
+        awaitingSettingsPermission?.let { kind ->
+            if (PermissionGate.granted(this, kind)) {
+                awaitingSettingsPermission = null
+                val action = pendingPermissionAction
+                pendingPermissionAction = null
+                Toast.makeText(this, "${kind.title}权限已开启", Toast.LENGTH_SHORT).show()
+                action?.invoke()
+            }
+        }
+        promptPermissionsOnce()
+        noticeCenter.start()
+        if (!noticeStarted) {
+            noticeStarted = true
+            NoticeCenter(this, repository.http).start()
+        }
         UpstreamRouteSync.refreshIfStale(this)
         phoneConsole.resume()
         deviceConsole.onForeground()

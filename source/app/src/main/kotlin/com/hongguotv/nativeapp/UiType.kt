@@ -27,10 +27,15 @@ object UiType {
     }
 }
 
-/** 字体只用系统字重 400 / 700，不再用 DEFAULT_BOLD 伪粗。 */
+/** 字体只用系统字重 400 / 700 / 900，不再用 DEFAULT_BOLD 伪粗。 */
 object TvType {
     val regular: android.graphics.Typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
     val strong: android.graphics.Typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+
+    /** 大标题用 Black 字重，原版标题的厚重感主要来自 900 + 负字距。 */
+    val display: android.graphics.Typeface = runCatching {
+        android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+    }.getOrDefault(strong)
 }
 
 object UiSize {

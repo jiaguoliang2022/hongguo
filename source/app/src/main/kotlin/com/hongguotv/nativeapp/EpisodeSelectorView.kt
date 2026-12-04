@@ -26,7 +26,8 @@ internal class EpisodeSelectorView(
     val groupButtons = mutableListOf<TextView>()
     val episodes = mutableListOf<View>()
     val jump: TextView
-    private var focusedEpisode = if (current / 20 == group) current else group * 20
+    private val pageSize = EpisodePages.size(context)
+    private var focusedEpisode = if (current / pageSize == group) current else group * pageSize
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     // 触摸布局不抢焦点：避免点击第一下只点亮焦点；电视布局保留遥控焦点。
     private val touchUi = context.touchUi()
@@ -83,10 +84,10 @@ internal class EpisodeSelectorView(
             addView(strip)
         }
         ranges.addView(scroll, LayoutParams(0, dp(44), 1f).apply { if (!touchUi) rightMargin = dp(12) })
-        val maxGroup = (count - 1).coerceAtLeast(0) / 20
+        val maxGroup = (count - 1).coerceAtLeast(0) / pageSize
         for (index in 0..maxGroup) {
-            val start = index * 20 + 1
-            val end = minOf((index + 1) * 20, count)
+            val start = index * pageSize + 1
+            val end = minOf((index + 1) * pageSize, count)
             val cell = button("$start–$end", index == group, radius = dp(20)) {
                 if (index != group) onGroup(index)
             }.apply {
@@ -130,7 +131,7 @@ internal class EpisodeSelectorView(
         val available = resources.displayMetrics.widthPixels - dp(28)
         val cellWidth = ((available - gap * (columns - 1)) / columns).coerceAtLeast(dp(36))
         val cellHeight = if (touchUi) cellWidth else dp(40)
-        (group * 20 until minOf((group + 1) * 20, count)).toList().chunked(columns).forEach { numbers ->
+        (group * pageSize until minOf((group + 1) * pageSize, count)).toList().chunked(columns).forEach { numbers ->
             val row = LinearLayout(context)
             numbers.forEach { index ->
                 val isLast = lastWatched == index && !lastCompleted && index != current

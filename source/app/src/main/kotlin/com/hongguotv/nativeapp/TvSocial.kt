@@ -43,6 +43,12 @@ class TvSocial(
     private var generation = 0
     private var dialog: Dialog? = null
     val showing: Boolean get() = dialog?.isShowing == true
+
+    /** 切换上/中/下时通知播放页重算弹幕带。 */
+    var onAreaChanged: (() -> Unit)? = null
+
+    /** 弹幕位置偏好：auto（竖屏优先上方黑边）/ top / middle / bottom。 */
+    fun areaPreference(): String = prefs.getString("area", "auto") ?: "auto"
     private var overlay: BulletView? = null
     private var loading = false
     private var failedAt = 0L
@@ -84,6 +90,24 @@ class TvSocial(
         overlay?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         overlay = BulletView().also { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         updateOverlayRows()
+    }
+
+    /** 开关必须立刻作用到已经挂上的弹幕层，否则只改 SharedPreferences 要等下一次换集才生效。 */
+    fun setEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("enabled", enabled).apply()
+        overlay?.applyEnabled(enabled)
+        if (enabled) {
+            failedAt = 0
+            overlay?.running = player()?.isPlaying == true
+            overlay?.invalidate()
+        }
+    }
+
+    fun isEnabled(): Boolean = prefs.getBoolean("enabled", true)
+
+    private fun refreshAppearance() {
+        overlay?.updateLayout()
+        overlay?.invalidate()
     }
 
     /** top/bottom 为画面上下黑边高度（px），弹幕只在中间画面带内滚动。 */
@@ -192,19 +216,106 @@ class TvSocial(
         }
 
     fun settings(anchor: View) {
+        try {
+            settingsDrawer(anchor)
+        } catch (error: Throwable) {
+            // 抽屉里的毛玻璃、动画或某个自定义控件在个别机型上会抛异常直接杀进程；
+            // 这里兜住并落盘，改成系统弹窗，用户至少还能改弹幕。
+            CrashLog.record(activity, "danmaku-settings", error)
+            runCatching { dialog?.dismiss() }
+            dialog = null
+            fallbackSettings()
+        }
+    }
+
+    /** 抽屉构建失败时的保底面板：纯系统控件，只留最常用的几项。 */
+    private fun fallbackSettings() {
+        val items =
+            arrayOf(
+                "弹幕：${if (isEnabled()) "开" else "关"}",
+                "显示行数：${prefs.getInt("rows", 4)} 行",
+                "弹幕位置：" + when (areaPreference()) {
+                    "top" -> "上部"
+                    "middle" -> "中部"
+                    "bottom" -> "下部"
+                    else -> "智能"
+                },
+                "字号：${prefs.getInt("font", DEFAULT_FONT_DP)}（点一次加 2）",
+                "不透明度：${prefs.getInt("alpha", DEFAULT_OPACITY)}%（点一次减 10）",
+                "查看崩溃记录",
+            )
+        runCatching {
+            android.app.AlertDialog.Builder(activity)
+                .setTitle("弹幕设置")
+                .setItems(items) { _, which ->
+                    when (which) {
+                        0 -> setEnabled(!isEnabled())
+                        1 -> prefs.edit().putInt("rows", (prefs.getInt("rows", 4) % 8) + 1).apply()
+                        2 -> {
+                            val next =
+                                when (areaPreference()) {
+                                    "auto" -> "top"
+                                    "top" -> "middle"
+                                    "middle" -> "bottom"
+                                    else -> "auto"
+                                }
+                            prefs.edit().putString("area", next).apply()
+                            onAreaChanged?.invoke()
+                        }
+                        3 -> prefs.edit().putInt("font", (prefs.getInt("font", DEFAULT_FONT_DP) + 2).takeIf { it <= 40 } ?: 16).apply()
+                        4 -> prefs.edit().putInt("alpha", (prefs.getInt("alpha", DEFAULT_OPACITY) - 10).takeIf { it >= 20 } ?: 100).apply()
+                        else -> showCrashLog()
+                    }
+                    refreshAppearance()
+                    fallbackSettings()
+                }
+                .setNegativeButton("关闭", null)
+                .show()
+        }
+    }
+
+    private fun showCrashLog() {
+        val report = CrashLog.latest(activity) ?: "没有崩溃记录。"
+        runCatching {
+            android.app.AlertDialog.Builder(activity)
+                .setTitle("最近一次崩溃")
+                .setMessage(report)
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("清空") { _, _ -> CrashLog.clear(activity) }
+                .show()
+        }
+    }
+
+    private fun settingsDrawer(anchor: View) {
         dialog?.dismiss()
         val narrow = activity.touchUi()
         val metrics = activity.resources.displayMetrics
         val d = Dialog(activity)
         dialog = d
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        d.window?.setGravity(Gravity.CENTER)
+        d.window?.setBackgroundDrawable(TvGlass.backdrop(activity, dim = 0x66000000)
+            ?: android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        // 播放页没有抓屏（会撞硬件图层），抽屉自己带渐变玻璃底，视觉上不掉档。
+        val drawerGlass = TvGlass.frost(activity, radius = 22)
+        d.setOnShowListener {
+            dialog?.window?.decorView?.let { v ->
+                if (v.background == null) v.background = drawerGlass
+            }
+        }
+        // 右侧抽屉：从屏幕右边贴边抽出，不再居中弹；竖屏、横屏、电视横屏都是同一套。
+        d.window?.setGravity(Gravity.END or Gravity.CENTER_VERTICAL)
+        d.window?.setDimAmount(.38f)
+        d.window?.attributes?.windowAnimations = R.style.DanmakuDrawerAnimation
         val body =
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(12), dp(16), dp(12))
-                background = TvVisual.panel(activity)
+                background = TvStyle.shape(
+                    activity,
+                    Color.argb(206, 18, 22, 28),
+                    Color.argb(56, 255, 255, 255),
+                    radius = 22,
+                )
             }
         val titleRow =
             LinearLayout(activity).apply {
@@ -277,6 +388,7 @@ class TvSocial(
         ) {
             cycle(steps.toList(), { prefs.getInt(key, default) }, title, parent) {
                 prefs.edit().putInt(key, it).apply()
+                refreshAppearance()
             }
         }
         fun section(title: String): LinearLayout {
@@ -295,13 +407,26 @@ class TvSocial(
             body.addView(content)
             return content
         }
-        option({ "弹幕：${if(prefs.getBoolean("enabled",true)) "开" else "关"}" }) {
-            prefs.edit().putBoolean("enabled", !prefs.getBoolean("enabled", true)).apply()
+        option({ "弹幕：${if (isEnabled()) "开" else "关"}" }) {
+            setEnabled(!isEnabled())
         }
         numberOption("rows", 4, 1..8, { "显示行数：$it 行" })
+        cycle(
+            listOf("auto", "top", "middle", "bottom"),
+            { areaPreference() },
+            {
+                "弹幕位置：" + when (it) {
+                    "top" -> "上部（竖屏优先黑边）"
+                    "middle" -> "画面中部"
+                    "bottom" -> "画面下部"
+                    else -> "智能（竖屏上方黑边）"
+                }
+            },
+        ) { prefs.edit().putString("area", it).apply(); onAreaChanged?.invoke() }
         cycle(DanmakuEffect.entries, { DanmakuEffect.fromPreference(prefs.getString("effect", null)) },
             { "文字特效：${it.label}" }) {
             prefs.edit().putString("effect", it.preference).apply()
+            refreshAppearance()
         }
         numberOption(
             "font",
@@ -344,6 +469,9 @@ class TvSocial(
                 reset(keepDialog = true)
             }
         )
+        troubleshooting.addView(
+            button("查看崩溃记录") { showCrashLog() }
+        )
         troubleshooting.addView(button("查看读取诊断") {
             val counts = pages.values.flatMap { page ->
                 val rows = page.getJSONArray("items")
@@ -355,20 +483,39 @@ class TvSocial(
                 .setMessage(report).setPositiveButton("关闭", null).show()
         })
         // 关闭入口固定在右上角的小叉，底部不再放说明和关闭按钮。
-        d.setContentView(ScrollView(activity).apply {
-            isFillViewport = true
-            addView(body)
-        })
+        val panel =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(8), dp(10))
+                background = TvVisual.panel(activity)
+            }
+        panel.addView(titleRow, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(
+            ScrollView(activity).apply {
+                isFillViewport = true
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addView(body)
+            },
+            LinearLayout.LayoutParams(-1, 0, 1f),
+        )
+        d.setContentView(panel)
         d.setOnDismissListener {
             if (dialog === d) dialog = null
             if (anchor.isAttachedToWindow) anchor.requestFocus()
         }
         d.show()
-        d.window?.setLayout(
-            if (narrow) minOf(dp(430), metrics.widthPixels - dp(24)) else dp(440),
-            if (narrow) minOf(metrics.heightPixels - dp(48), (metrics.heightPixels * 0.82f).toInt()) else -2,
-        )
-        if (!narrow) body.getChildAt(1).requestFocus()
+        val screenW = metrics.widthPixels
+        val screenH = metrics.heightPixels
+        val portrait = screenH >= screenW
+        val drawerWidth =
+            when {
+                !narrow -> minOf(dp(480), (screenW * .52f).toInt())
+                portrait -> minOf(dp(342), (screenW * .9f).toInt())
+                else -> minOf(dp(390), (screenW * .46f).toInt())
+            }.coerceAtLeast(dp(280))
+        // 高度铺满，内容自己滚动；横屏被系统切掉状态栏也不会出现半截菜单。
+        d.window?.setLayout(drawerWidth, ViewGroup.LayoutParams.MATCH_PARENT)
+        if (!narrow) body.getChildAt(0)?.requestFocus()
     }
 
     fun showComments(
@@ -678,6 +825,17 @@ class TvSocial(
         private var topBandTop = 0
         private var topBandEnd = 0
 
+        fun applyEnabled(value: Boolean) {
+            danmakuEnabled = value
+            if (!value) {
+                scheduled = emptyList()
+            } else if (items.isNotEmpty()) {
+                // 重新打开时按当前页面缓存重建排程，不必等下一次换集。
+                updateLayout()
+            }
+            invalidate()
+        }
+
         /** 由播放页按视频画面矩形（letterbox 黑边）设置弹幕可用带。 */
         fun setBand(top: Int, bottom: Int) {
             val t = top.coerceAtLeast(0)
@@ -759,15 +917,33 @@ class TvSocial(
             val textHeightPx = (metrics.bottom - metrics.top + strokePx * 2).coerceAtLeast(1)
             val lineHeightTenths = prefs.getInt("lineHeight", DEFAULT_LINE_HEIGHT_TENTHS).coerceIn(12, 20)
             lineHeightPx = maxOf(textHeightPx, (textSizePx * lineHeightTenths + 9) / 10)
-            // 横屏/电视：弹幕限制在画面带内。手机竖屏横版视频：弹幕放进画面上方黑边，
-            // 不再压住演员的脸和字幕，布局参考红果竖屏播放页。
-            // 不再按 1/2、1/4 屏切区域：直接从画面顶部往下数固定行数，1 到 8 行。
-            val bandTopPx = if (topBand) topBandTop.coerceAtLeast(0) else bandTop
-            val bandHeight =
-                if (topBand) (topBandEnd - bandTopPx).coerceAtLeast(1)
-                else (height - bandTop - bandBottom).coerceIn(1, height.coerceAtLeast(1))
-            val topInset = if (topBand) 0 else minOf(dp(65), bandHeight / 8)
-            val bottomInset = if (topBand) 0 else minOf(dp(44), bandHeight / 8)
+            // 横屏/电视：弹幕限制在画面带内。手机竖屏横版视频：默认把弹幕放进画面上方黑边。
+            // 用户可在抽屉里选上/中/下三块：中部/下部会真正压到画面上，适合不喜欢顶部黑边的人。
+            val area = prefs.getString("area", "auto") ?: "auto"
+            val fullTop = if (topBand) topBandTop.coerceAtLeast(0) else bandTop
+            val fullEnd =
+                if (topBand) topBandEnd.coerceAtLeast(fullTop + 1)
+                else (height - bandBottom).coerceIn(fullTop + 1, height.coerceAtLeast(1))
+            val useTopBand = topBand && (area == "auto" || area == "top")
+            val third = ((fullEnd - fullTop) / 3).coerceAtLeast(1)
+            val bandStart =
+                if (useTopBand) fullTop
+                else when (area) {
+                    "middle" -> fullTop + third
+                    "bottom" -> fullTop + third * 2
+                    else -> fullTop
+                }
+            val bandEnd =
+                if (useTopBand) fullEnd
+                else when (area) {
+                    "top" -> fullTop + third
+                    "middle" -> fullTop + third * 2
+                    else -> fullEnd
+                }
+            val bandTopPx = bandStart
+            val bandHeight = (bandEnd - bandStart).coerceAtLeast(1)
+            val topInset = if (useTopBand) 0 else minOf(dp(20), bandHeight / 10)
+            val bottomInset = if (useTopBand) 0 else minOf(dp(16), bandHeight / 10)
             val available = (bandHeight - topInset - bottomInset).coerceAtLeast(1)
             val rowCount = prefs.getInt("rows", 4).coerceIn(1, 8)
             val neededHeight = (rowCount - 1) * lineHeightPx + textHeightPx
