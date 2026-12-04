@@ -146,6 +146,18 @@
       "sha256": "7b679fdedbfdf6834bb9ca3161c2de361b7b655349c40c4cac9c3e1f3848f07e",
       "apk": "santangguo-4.7.6.apk",
       "source": "santangguo-4.7.6-source.zip"
+    },
+    {
+      "versionName": "4.7.7",
+      "versionCode": 50026,
+      "tag": "tangsanguo-4.7.7",
+      "publishedAt": "2026-12-05",
+      "badge": "小智体验",
+      "notes": "键盘不挡聊天 · 语音失败重试与明示原因 · 8 秒无结果提示 · 更新检查走 Pages",
+      "size": 34092400,
+      "sha256": "481465538551d193c11e3a89de5b3fb8ccf164109777a6702a3c369aa52e5075",
+      "apk": "santangguo-4.7.7.apk",
+      "source": "santangguo-4.7.7-source.zip"
     }
   ]
 }
