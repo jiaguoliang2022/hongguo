@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50026,
-  "versionName": "4.7.7",
+  "versionCode": 50027,
+  "versionName": "4.7.8",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.7：小智面板键盘弹出时不再挡住聊天记录；按住说话开麦失败会自动重试并明确提示原因，仍失败则改用系统语音识别；松手 8 秒没识别结果会直接提示；更新检查改走 GitHub Pages 清单，并在 Release 里补了 update.json，手动检查不再 404。",
+  "notes": "4.7.8：小智面板弹出键盘时自动切成紧凑布局，顶部留白压到 8dp 并隐藏提示行，聊天记录不再被挤成一条；键盘收起恢复原高度。",
   "apk": {
-    "name": "santangguo-4.7.7.apk",
-    "size": 34092400,
-    "sha256": "481465538551d193c11e3a89de5b3fb8ccf164109777a6702a3c369aa52e5075",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.7/santangguo-4.7.7.apk",
+    "name": "santangguo-4.7.8.apk",
+    "size": 34092390,
+    "sha256": "86f48781ee2ddb8d2390e2d481192f3a80431adc9b8deacad32bc0c96345d8f2",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.7/santangguo-4.7.7.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.7/santangguo-4.7.7.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.7/santangguo-4.7.7.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk"
     ]
   }
 }
