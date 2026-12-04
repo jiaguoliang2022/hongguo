@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50008,
-  "versionName": "4.6.188",
+  "versionCode": 50009,
+  "versionName": "4.6.189",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.6.188：播放页新增边缘横滑返回，全屏横屏时不再依赖系统侧边手势；系统返回回调改为强引用并随页面注销。",
+  "notes": "4.6.189：手机在发现/排行榜/追剧/最近观看/设置等顶层页面按返回直接退出并移出最近任务；电视焦点在左侧导航栏时返回同样退出；退出时停掉播放保活。",
   "apk": {
-    "name": "santangguo-4.6.188.apk",
-    "size": 9764891,
-    "sha256": "a6c3c2158ab34317b110cbe8ec7e644f321a48919af351923b3076891a806b81",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188.apk",
+    "name": "santangguo-4.6.189.apk",
+    "size": 9765043,
+    "sha256": "13bc161153ca35b41b1e42d86c9e07bad7c649e14cbef29546b8790459bb53d0",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189.apk"
     ]
   }
 }

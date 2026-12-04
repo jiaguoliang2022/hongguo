@@ -62,6 +62,18 @@
       "sha256": "a6c3c2158ab34317b110cbe8ec7e644f321a48919af351923b3076891a806b81",
       "apk": "santangguo-4.6.188.apk",
       "source": "santangguo-4.6.188-source.zip"
+    },
+    {
+      "versionName": "4.6.189",
+      "versionCode": 50009,
+      "tag": "tangsanguo-4.6.189",
+      "publishedAt": "2026-12-04",
+      "badge": "返回即退出",
+      "notes": "顶层页面返回直接退出 · 移出最近任务 · 停播放保活 · 电视导航栏返回退出",
+      "size": 9765043,
+      "sha256": "13bc161153ca35b41b1e42d86c9e07bad7c649e14cbef29546b8790459bb53d0",
+      "apk": "santangguo-4.6.189.apk",
+      "source": "santangguo-4.6.189-source.zip"
     }
   ]
 }

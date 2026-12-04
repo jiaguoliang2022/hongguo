@@ -14015,9 +14015,18 @@ class MainActivity : Activity() {
             showCatalog()
             return
         }
-        // Navigation is the outermost level on every page, including the scan action.
-        if (screen == "catalog" && catalogShell?.hasNavigationFocus == true) {
-            tvTools.confirm("退出hongguoTV", "确定退出？", currentFocus) { finish() }
+        // 手机在任一顶层主页面（发现/排行榜/追剧/最近观看/设置）按返回都直接退出，
+        // 不再只在发现页生效；设置子页仍先退回设置列表。
+        if (
+            screen == "catalog" && phoneUi() && collection == null &&
+                phoneSettingsDetail == null && (tab == 0 || tab == 2 || tab == 3 || tab == 4 || tab == 6)
+        ) {
+            exitApp()
+            return
+        }
+        // 电视：焦点已经在左侧导航栏时，返回即退出（内容区先收焦点，避免误触直接关掉）。
+        if (screen == "catalog" && !phoneUi() && catalogShell?.hasNavigationFocus == true) {
+            exitApp()
             return
         }
         if (screen == "catalog" && tab == 6) {
@@ -14085,6 +14094,12 @@ class MainActivity : Activity() {
      *  避免电视模式误按一次返回就掉回手机布局。 */
     private fun handleBackRequest() {
         goBack()
+    }
+
+    /** 根页面退出：停掉后台播放保活，结束 Activity 并移出最近任务，确保真的关掉。 */
+    private fun exitApp() {
+        runCatching { PlaybackKeepAliveService.stop(this) }
+        finishAndRemoveTask()
     }
 
     @Deprecated("TV remote back is handled through the activity")
