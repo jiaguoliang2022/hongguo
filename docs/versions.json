@@ -98,6 +98,18 @@
       "sha256": "17ecc66c8279a7693457e9ebb0b57df352bbc95666468b68a76bf2a87873aa9e",
       "apk": "santangguo-4.7.0.apk",
       "source": "santangguo-4.7.0-source.zip"
+    },
+    {
+      "versionName": "4.7.3",
+      "versionCode": 50022,
+      "tag": "tangsanguo-4.7.3",
+      "publishedAt": "2026-12-04",
+      "badge": "更新与预约重构",
+      "notes": "更新下载改前台服务续传 · 云预约本机账本（免登录/上线提醒/导出恢复/两端合并） · 详情页去空白加载页 · 弹幕右侧抽屉与位置 · 电视遥控状态入口 · 解析嗅探重试",
+      "size": 34076018,
+      "sha256": "2f921659c14c04c4508f6ca8f045cbb8fdd8288ad49966601745db423fc2691b",
+      "apk": "santangguo-4.7.3.apk",
+      "source": "santangguo-4.7.3-source.zip"
     }
   ]
 }
