@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50006,
-  "versionName": "4.6.186",
+  "versionCode": 50007,
+  "versionName": "4.6.187",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.6.186：软件更新下载改为圆角进度条，显示百分比与已下载大小；更新弹窗跟随纯黑/米黄主题，不再固定黑底；弹窗按钮、标题和说明统一配色与圆角。",
+  "notes": "4.6.187：修复 VVC（bytevc2）误判与“电视无法解码”误报；发现页左右边距统一；底栏按系统导航安全区留白；播放失败提示改为“当前设备无法解码”。",
   "apk": {
-    "name": "santangguo-4.6.186.apk",
-    "size": 9764067,
-    "sha256": "62a053a9947c414e901e2d565d90f184e61fc7a473b228c39eee3c0853036806",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186.apk",
+    "name": "santangguo-4.6.187.apk",
+    "size": 9764232,
+    "sha256": "a42a42bac00c89d6de2f8509f3aadb7fbda0b6e65636418b3991882f68e3099a",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187.apk"
     ]
   }
 }

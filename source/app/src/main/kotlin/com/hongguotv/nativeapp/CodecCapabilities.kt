@@ -38,6 +38,10 @@ object CodecCapabilities {
             "hev1",
             "h265",
             "hevc" -> MediaFormat.MIMETYPE_VIDEO_HEVC
+            "bytevc2",
+            "vvc",
+            "vvc1",
+            "h266" -> "video/vvc"
             else -> null
         }
 

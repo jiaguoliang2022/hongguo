@@ -36,7 +36,7 @@ internal fun playbackFailureSummary(problem: Throwable): String {
     if (causes.any { it is com.hongguotv.core.PlaybackDeviceRegistrationException })
         return "播放设备注册失败"
     if (causes.any { it is NoPlayableQualityException })
-        return "本集低档为 VVC（bytevc2）编码，电视无法解码，可尝试其他集数"
+        return "本集可用档位为 VVC（bytevc2）编码，当前设备无法解码，请换集或换清晰度"
     if (causes.any { it is EmptyPlaybackResponseException }) return "播放服务暂时没有响应"
     causes.filterIsInstance<ContentHttpException>().firstOrNull()?.let {
         return "播放信息请求失败（HTTP ${it.statusCode}）"
@@ -60,7 +60,7 @@ internal fun playbackFailureSummary(problem: Throwable): String {
             "播放信息为空",
             "播放地址格式异常",
             // 前缀匹配：这两类消息带变量后缀（清晰度建议语、HTTP 码），完整文案原样透出。
-            "没有电视可播放的清晰度",
+            "没有当前设备可播放的清晰度",
             "视频服务器不支持分段读取",
             // 伴机交互文案原样透出（RelayException 的全部消息以「伴机」开头）。
             "伴机",
@@ -213,7 +213,7 @@ private class RecentSourceValidation(
  * 上层不应再进入自动恢复预算；手动重试保留（服务端转码推进后该集供给可能翻转为 bytevc1）。
  */
 internal class NoPlayableQualityException :
-    java.io.IOException("本集低档为 VVC（bytevc2）编码，电视无法解码，可尝试其他集数")
+    java.io.IOException("本集可用档位为 VVC（bytevc2）编码，当前设备无法解码，请换集或换清晰度")
 
 /**
  * 试播后移换集：候选集固定为前三集（绝对上限，试播兜底不无限后移），从 start 集起依次尝试，

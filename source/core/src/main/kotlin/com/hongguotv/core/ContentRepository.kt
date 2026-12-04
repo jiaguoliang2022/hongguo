@@ -133,7 +133,10 @@ class StreamLadder(val renditions: List<Rendition>) {
         compareBy<Rendition> { it.quality }.thenBy { if (it.codec in AVC_LABELS) 1 else 0 }
 
     fun select(maxQuality: Int, supported: (Rendition) -> Boolean = { true }): Rendition? {
-        val pool = renditions.filter(supported).ifEmpty { renditions }
+        // 不使用“全不支持就退回全部档位”的兜底：那会把设备明确解不了的 VVC 档重新选回来，
+        // 最终在播放器里才报错。返回 null 让上层尽早给出“换集/换清晰度”的确定性提示。
+        val pool = renditions.filter(supported)
+        if (pool.isEmpty()) return null
         return pool.filter { it.quality in 1..maxQuality }.maxWithOrNull(better)
             ?: pool.filter { it.quality <= 0 }.maxWithOrNull(better)
             ?: pool.minWithOrNull(better)
@@ -1011,7 +1014,7 @@ constructor(
     ): StreamInfo {
         val selected =
             streamLadder(id).select(maxQuality, supported)
-                ?: throw IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集")
+                ?: throw IOException("没有当前设备可播放的清晰度，请稍后再试或选择其他剧集")
         val info = selected.toStreamInfo()
         return if (selected.quality > maxQuality) info.copy(quality = info.quality + "（兼容资源）")
         else info
@@ -1464,7 +1467,7 @@ constructor(
                     }
                     .getOrNull()
             }
-        if (renditions.isEmpty()) throw IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集")
+        if (renditions.isEmpty()) throw IOException("没有当前设备可播放的清晰度，请稍后再试或选择其他剧集")
         return StreamLadder(renditions)
     }
 
@@ -1527,7 +1530,7 @@ constructor(
     }
     private fun playerStream(id: String, maxQuality: Int): StreamInfo {
         val selected = playerLadder(id).select(maxQuality)
-            ?: throw IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集")
+            ?: throw IOException("没有当前设备可播放的清晰度，请稍后再试或选择其他剧集")
         val stream = selected.toStreamInfo()
         return if (selected.quality > maxQuality) stream.copy(quality = stream.quality + "（兼容资源）") else stream
     }
@@ -1578,7 +1581,7 @@ constructor(
                 "${transportFailure.detail ?: "stage=compatibility-model"} ${trace.summary()}", emptyModels == requests.size)
             transportFailure?.addSuppressed(PlaybackDiagnosticException("stage=compatibility-model ${trace.summary()}"))
             if (!sawResponse) throw transportFailure ?: IOException("播放接口暂不可用")
-            throw IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集").apply {
+            throw IOException("没有当前设备可播放的清晰度，请稍后再试或选择其他剧集").apply {
                 addSuppressed(PlaybackDiagnosticException("stage=compatibility-model ${trace.summary()}"))
             }
         }

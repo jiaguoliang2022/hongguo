@@ -899,8 +899,18 @@ class MainActivity : Activity() {
         deviceConsole = DeviceConsole(this, library, tvTools)
         root = FrameLayout(this).apply { background = TvVisual.backdrop(this@MainActivity) }
         contentHost = FrameLayout(this)
+        contentHost.setBackgroundColor(TvStyle.background)
         contentHost.addView(root, FrameLayout.LayoutParams(-1, -1))
         setContentView(contentHost)
+        // Android 15 起 targetSdk 35+ 会强制 edge-to-edge，decorFits 不再生效。
+        // 这里按真实导航栏 inset 给内容留出底部安全区，避免底栏和系统三键/手势条重叠。
+        ViewCompat.setOnApplyWindowInsetsListener(contentHost) { view, insets ->
+            val navigation = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            if (view.paddingBottom != navigation)
+                view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, navigation)
+            insets
+        }
+        ViewCompat.requestApplyInsets(contentHost)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -2188,10 +2198,11 @@ class MainActivity : Activity() {
     private fun phoneCollectionHeader(body: LinearLayout) {
         val root = column()
         root.setPadding(0, phoneTopSafeInset(), 0, 0)
+        val side = dp(16)
         val top = row().apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
-            setPadding(dp(UiSize.PHONE_PAD), dp(8), dp(UiSize.PHONE_PAD), dp(4))
+            setPadding(side, dp(8), side, dp(4))
         }
         val back = ImageView(this).apply {
             id = View.generateViewId()
@@ -2215,6 +2226,7 @@ class MainActivity : Activity() {
                     "later" -> "稍后看"
                     "updates" -> "收藏有更新"
                     "resume" -> "接着看"
+                    "hot", "hotMore" -> "热门剧"
                     else -> "发现"
                 },
                 UiType.HEADING,
@@ -2266,8 +2278,8 @@ class MainActivity : Activity() {
             root.addView(
                 segment,
                 lp(-1, dp(44)).apply {
-                    leftMargin = dp(UiSize.PHONE_PAD)
-                    rightMargin = dp(UiSize.PHONE_PAD)
+                    leftMargin = side
+                    rightMargin = side
                     topMargin = dp(4)
                     bottomMargin = dp(8)
                 },
@@ -2283,7 +2295,7 @@ class MainActivity : Activity() {
                     },
                     12f,
                     muted,
-                ).apply { setPadding(dp(UiSize.PHONE_PAD), dp(2), dp(UiSize.PHONE_PAD), dp(8)) },
+                ).apply { setPadding(side, dp(2), side, dp(8)) },
                 lp(-1, -2),
             )
         }
@@ -2438,17 +2450,21 @@ class MainActivity : Activity() {
             return
         }
         val cards = mutableListOf<View>()
-        val count = if (phoneUi()) UiScale.phoneColumns(this) else UiScale.tvColumns(this)
-        val gap = dp(if (phoneUi()) 12 else 14)
-        val reserved = if (phoneUi()) dp(UiSize.PHONE_PAD * 2) else dp(48)
+        val phone = phoneUi()
+        val count = if (phone) UiScale.phoneColumns(this) else UiScale.tvColumns(this)
+        val gap = dp(if (phone) 10 else 14)
+        val gridSide = if (phone) dp(16) else 0
+        val reserved = if (phone) gridSide * 2 else dp(48)
         val width =
             ((resources.displayMetrics.widthPixels - reserved - gap * (count - 1)) / count).toInt()
         displayed.chunked(count).forEach { items ->
-            val line = row()
-            line.gravity = Gravity.TOP
+            val line = row().apply {
+                gravity = Gravity.TOP
+                if (phone) setPadding(gridSide, 0, gridSide, 0)
+            }
             items.forEachIndexed { columnIndex, item ->
                 val card = column()
-                card.setPadding(dp(4), dp(4), dp(4), dp(6))
+                card.setPadding(if (phone) 0 else dp(4), dp(4), if (phone) 0 else dp(4), dp(6))
                 focusStyle(card)
                 card.contentDescription = item.title
                 card.tag = item.id
@@ -2502,7 +2518,7 @@ class MainActivity : Activity() {
                         maxLines = 2
                         minLines = 2
                         ellipsize = TextUtils.TruncateAt.END
-                        setPadding(dp(3), dp(5), dp(3), 0)
+                        setPadding(if (phone) 0 else dp(3), dp(5), if (phone) 0 else dp(3), 0)
                     },
                     lp(-1, -2).apply { weight = 1f },
                 )
@@ -2539,7 +2555,7 @@ class MainActivity : Activity() {
                             minHeight =
                                 dp(if (tab == 5) 45 else if (tab == 3 || tab == 4) 31 else 18)
                             ellipsize = TextUtils.TruncateAt.END
-                            setPadding(dp(3), 0, 0, 0)
+                            setPadding(if (phone) 0 else dp(3), 0, 0, 0)
                         }
                 card.addView(badge, lp(-1, -2))
                 if (isFavorites()) favoriteBadges[item.id] = badge
@@ -3149,11 +3165,15 @@ class MainActivity : Activity() {
         phoneBanner(list, items)
 
         val allHeader = row().apply { setPadding(dp(16), dp(18), dp(16), dp(10)) }
+        allHeader.addView(text("热门剧", 20f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
         allHeader.addView(
-            text("热门剧", 20f).apply { typeface = TvType.strong },
-            lp(0, -2).apply { weight = 1f },
+            text("${items.size} 部 · 查看全部 ›", 11.5f, muted).apply {
+                isClickable = true
+                contentDescription = "查看全部热门剧"
+                setPadding(dp(10), dp(6), 0, dp(6))
+                setOnClickListener { showMoreHot() }
+            },
         )
-        allHeader.addView(text("${items.size} 部", 11.5f, muted))
         list.addView(allHeader, lp(-1, -2))
 
         val columns = UiScale.phoneColumns(this)
@@ -3215,16 +3235,6 @@ class MainActivity : Activity() {
             list.addView(line, lp(-1, -2))
         }
 
-        if (hasMore) {
-            scroll.setOnScrollChangeListener { _, _, y, _, _ ->
-                if (homeMoreLoading) return@setOnScrollChangeListener
-                val child = scroll.getChildAt(0) ?: return@setOnScrollChangeListener
-                if (child.height > scroll.height && y + scroll.height >= child.height - dp(360)) {
-                    homeMoreLoading = true
-                    showMoreHot()
-                }
-            }
-        }
         list.addView(
             text("内容来自红果短剧，仅作个人学习与研究使用", 10f, muted).apply {
                 setPadding(dp(16), dp(12), dp(16), dp(20))
@@ -11228,7 +11238,7 @@ class MainActivity : Activity() {
                         ) {
                             it == null || CodecCapabilities.supports(it)
                         }
-                        ?: throw java.io.IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集")
+                        ?: throw java.io.IOException("没有当前设备可播放的清晰度，请稍后再试或选择其他剧集")
                 }
             },
             { opened ->
@@ -11516,7 +11526,7 @@ class MainActivity : Activity() {
                                     localFirst = true,
                                 ) {
                                     it == null || CodecCapabilities.supports(it)
-                                } ?: throw java.io.IOException("没有电视可播放的清晰度")
+                                } ?: throw java.io.IOException("没有当前设备可播放的清晰度")
                             }
                         }
                     if (preparedNext.complete(ticket, key, prepared)) {
@@ -12312,8 +12322,8 @@ class MainActivity : Activity() {
         playbackText.text =
             when {
                 noPlayableQuality -> lastPlaybackFailure
-                decoding && lowerTier != null -> "电视无法解码当前视频，可尝试更低清晰度。"
-                decoding -> "电视无法解码当前视频，本集没有更低清晰度可用。"
+                decoding && lowerTier != null -> "当前设备无法解码这段视频，可尝试更低清晰度。"
+                decoding -> "当前设备无法解码这段视频，本集没有更低清晰度可用。"
                 else -> "$lastPlaybackFailure · 可手动重试"
             }
         val actions = row()

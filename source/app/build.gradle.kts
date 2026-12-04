@@ -28,8 +28,8 @@ android {
         if (!legacyAudio) minSdk = 23
         buildConfigField("boolean", "LEGACY_AUDIO", legacyAudio.toString())
         targetSdk = 36
-        versionCode = System.getenv("HONGGUOTV_VERSION_CODE")?.toInt() ?: 50005
-        versionName = System.getenv("HONGGUOTV_VERSION_NAME") ?: "4.6.185"
+        versionCode = System.getenv("HONGGUOTV_VERSION_CODE")?.toInt() ?: 50007
+        versionName = System.getenv("HONGGUOTV_VERSION_NAME") ?: "4.6.187"
     }
     // 单一通用 APK：手机 64 位与电视 32 位盒子共用，不再拆分 ABI。
     splits {

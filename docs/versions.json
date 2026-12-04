@@ -26,6 +26,30 @@
       "sha256": "534cf49aff95812f68b8ba276430564d341d6c501facda75b646512f22ab0d58",
       "apk": "santangguo-4.6.185.apk",
       "source": "santangguo-4.6.185-source.zip"
+    },
+    {
+      "versionName": "4.6.186",
+      "versionCode": 50006,
+      "tag": "tangsanguo-4.6.186",
+      "publishedAt": "2026-12-04",
+      "badge": "更新弹窗优化",
+      "notes": "更新下载改圆角进度条 · 百分比与已下载大小 · 弹窗跟随纯黑/米黄主题",
+      "size": 9764067,
+      "sha256": "62a053a9947c414e901e2d565d90f184e61fc7a473b228c39eee3c0853036806",
+      "apk": "santangguo-4.6.186.apk",
+      "source": "santangguo-4.6.186-source.zip"
+    },
+    {
+      "versionName": "4.6.187",
+      "versionCode": 50007,
+      "tag": "tangsanguo-4.6.187",
+      "publishedAt": "2026-12-04",
+      "badge": "VVC 与底栏修复",
+      "notes": "VVC 能力探测 · 当前设备无法解码文案 · 发现页边距统一 · 系统导航安全区",
+      "size": 9764232,
+      "sha256": "a42a42bac00c89d6de2f8509f3aadb7fbda0b6e65636418b3991882f68e3099a",
+      "apk": "santangguo-4.6.187.apk",
+      "source": "santangguo-4.6.187-source.zip"
     }
   ]
 }

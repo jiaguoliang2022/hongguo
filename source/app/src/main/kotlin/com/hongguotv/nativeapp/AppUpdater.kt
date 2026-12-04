@@ -7,7 +7,17 @@ package com.hongguotv.nativeapp
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -15,11 +25,15 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowInsetsControllerCompat
 import com.hongguotv.core.AppUpdate
 import com.hongguotv.core.AppUpdateRepository
 import com.hongguotv.core.AppUpdateSource
@@ -53,6 +67,9 @@ class AppUpdater(
     private var promptDialog: AlertDialog? = null
     private var progressDialog: AlertDialog? = null
     private var statusView: TextView? = null
+    private var progressBarView: ProgressBar? = null
+    private var progressPercentView: TextView? = null
+    private var progressDetailView: TextView? = null
     private var anchor: View? = null
     private var status = "当前版本 ${BuildConfig.VERSION_NAME}"
 
@@ -135,36 +152,150 @@ class AppUpdater(
         statusView?.text = text
     }
 
+    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+
+    private fun dialogWidthDp(): Int =
+        if ((activity as? MainActivity)?.isTouchUi() == true) 340 else 560
+
+    private fun mbText(bytes: Long): String = "%.1f".format(bytes / 1048576.0)
+
+    /** 更新相关弹窗统一跟随当前主题，不再落回系统固定的深色 Dialog 主题。 */
+    private fun styleDialog(dialog: AlertDialog, widthDp: Int = dialogWidthDp()) {
+        dialog.setOnShowListener {
+            dialog.window?.let { window ->
+                window.setBackgroundDrawable(TvVisual.panel(activity, modal = true))
+                window.setDimAmount(if (TvStyle.isLight) .38f else .62f)
+                window.setLayout(
+                    minOf(dp(widthDp), (activity.resources.displayMetrics.widthPixels * .94f).toInt()),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = TvStyle.isLight
+                    isAppearanceLightNavigationBars = TvStyle.isLight
+                }
+            }
+            dialog.findViewById<TextView>(android.R.id.message)?.apply {
+                setTextColor(TvStyle.muted)
+                setLineSpacing(0f, 1.28f)
+            }
+            val titleId = activity.resources.getIdentifier("alertTitle", "id", "android")
+            if (titleId != 0) {
+                dialog.findViewById<TextView>(titleId)?.apply {
+                    setTextColor(TvStyle.text)
+                    typeface = TvType.strong
+                }
+            }
+            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)
+                .forEach { which ->
+                    dialog.getButton(which)?.let { button ->
+                        themeAlertButton(button, which == AlertDialog.BUTTON_POSITIVE)
+                    }
+                }
+        }
+    }
+
+    /** 系统 AlertDialog 的按钮默认没有可着色背景，必须显式换上主题圆角底，否则浅色主题下白字会消失。 */
+    private fun themeAlertButton(button: Button, primary: Boolean) {
+        val normal = if (primary) TvStyle.selection else TvStyle.surface
+        val focus = if (primary) TvStyle.selection else TvStyle.raised
+        button.apply {
+            setAllCaps(false)
+            textSize = UiType.LABEL
+            typeface = if (primary) TvType.strong else TvType.regular
+            setTextColor(if (primary) Color.WHITE else TvStyle.text)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = dp(44)
+            setPadding(dp(20), 0, dp(20), 0)
+            stateListAnimator = null
+            background = TvStyle.shape(
+                activity,
+                normal,
+                if (primary) Color.TRANSPARENT else TvStyle.outline,
+                TvStyle.RADIUS_M,
+            )
+            isFocusable = true
+            setOnFocusChangeListener { _, hasFocus ->
+                background = TvStyle.shape(
+                    activity,
+                    if (hasFocus) focus else normal,
+                    if (hasFocus) TvStyle.text else if (primary) Color.TRANSPARENT else TvStyle.outline,
+                    TvStyle.RADIUS_M,
+                )
+            }
+        }
+    }
+
+    private fun actionButton(label: String, primary: Boolean = false): Button {
+        val normal = if (primary) TvStyle.selection else TvStyle.surface
+        val focus = if (primary) TvStyle.selection else TvStyle.raised
+        return Button(activity).apply {
+            text = label
+            textSize = UiType.LABEL
+            setAllCaps(false)
+            typeface = if (primary) TvType.strong else TvType.regular
+            setTextColor(if (primary) Color.WHITE else TvStyle.text)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(18), 0, dp(18), 0)
+            stateListAnimator = null
+            background =
+                TvStyle.shape(
+                    activity,
+                    normal,
+                    if (primary) Color.TRANSPARENT else TvStyle.outline,
+                    TvStyle.RADIUS_M,
+                )
+            isFocusable = true
+            setOnFocusChangeListener { _, hasFocus ->
+                background =
+                    TvStyle.shape(
+                        activity,
+                        if (hasFocus) focus else normal,
+                        if (hasFocus) TvStyle.text else if (primary) Color.TRANSPARENT else TvStyle.outline,
+                        TvStyle.RADIUS_M,
+                    )
+            }
+        }
+    }
+
     /** 设置页入口：查看当前版本、自动检查开关，或手动检查。 */
     fun show(from: View?) {
         if (!active) return
         anchor = from
         settingsDialog?.dismiss()
-        val dp = activity.resources.displayMetrics.density
         val body =
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding((24 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), 0)
+                setPadding(dp(24), dp(12), dp(24), 0)
             }
         statusView =
             TvTextView(activity).apply {
                 text = status
                 textSize = UiType.LABEL
+                setTextColor(TvStyle.text)
                 includeFontPadding = false
-                setPadding(0, 0, 0, (8 * dp).toInt())
+                setPadding(0, 0, 0, dp(8))
             }
         body.addView(statusView)
         body.addView(
             TvTextView(activity).apply {
                 text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器；一路失败自动换下一路。下载支持断点续传。发现新版后只弹提示，点“立即更新”后才开始下载。"
                 textSize = UiType.BODY
+                setTextColor(TvStyle.muted)
                 includeFontPadding = false
-                setPadding(0, 0, 0, (10 * dp).toInt())
+                setPadding(0, 0, 0, dp(10))
             }
         )
         body.addView(
             CheckBox(activity).apply {
                 text = "自动检查更新（每 6 小时，不自动下载）"
+                textSize = UiType.BODY
+                setTextColor(TvStyle.text)
+                buttonTintList = ColorStateList.valueOf(TvStyle.accent)
                 isChecked = auto
                 setOnCheckedChangeListener { _, enabled ->
                     preferences.edit().putBoolean("automatic_check", enabled).apply()
@@ -175,8 +306,9 @@ class AppUpdater(
             TvTextView(activity).apply {
                 text = "播放中不会弹更新提示；回到首页或设置页后再提示。收藏与观看记录保留。"
                 textSize = UiType.BODY
+                setTextColor(TvStyle.muted)
                 includeFontPadding = false
-                setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+                setPadding(0, dp(8), 0, dp(8))
             }
         )
         val next =
@@ -186,6 +318,7 @@ class AppUpdater(
                 .setNegativeButton("关闭", null)
                 .setPositiveButton("检查更新", null)
                 .create()
+        styleDialog(next)
         settingsDialog = next
         next.setOnDismissListener {
             if (settingsDialog === next) {
@@ -239,6 +372,7 @@ class AppUpdater(
                 .setNeutralButton("稍后", null)
                 .setNegativeButton("忽略此版本", null)
                 .create()
+        styleDialog(dialog)
         promptDialog = dialog
         dialog.setOnDismissListener {
             if (promptDialog === dialog) promptDialog = null
@@ -270,6 +404,7 @@ class AppUpdater(
                 .setPositiveButton("安装", null)
                 .setNegativeButton("稍后", null)
                 .create()
+        styleDialog(dialog)
         promptDialog = dialog
         dialog.setOnDismissListener {
             if (promptDialog === dialog) promptDialog = null
@@ -286,7 +421,14 @@ class AppUpdater(
 
     private fun showInfo(title: String, message: String) {
         if (!active) return
-        AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton("知道了", null).show()
+        val dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("知道了", null)
+                .create()
+        styleDialog(dialog, 320)
+        dialog.show()
     }
 
     private fun <T> work(action: () -> T, done: (T) -> Unit, failed: (String) -> Unit = { updateStatus(it) }) {
@@ -357,29 +499,118 @@ class AppUpdater(
 
     private fun download(update: AppUpdate) {
         if (busy || !active || !idle()) return
+        val percent = TvTextView(activity).apply {
+            text = "0%"
+            textSize = UiType.HEADING
+            typeface = TvType.strong
+            setTextColor(TvStyle.text)
+            gravity = android.view.Gravity.END
+            minWidth = dp(76)
+        }
+        val title =
+            TvTextView(activity).apply {
+                text = "正在下载"
+                textSize = UiType.TITLE
+                typeface = TvType.strong
+                setTextColor(TvStyle.text)
+            }
+        val version =
+            TvTextView(activity).apply {
+                text = "${update.versionName} · ${mbText(update.size)} MB"
+                textSize = UiType.BODY
+                setTextColor(TvStyle.muted)
+                setPadding(0, dp(5), 0, 0)
+            }
+        val left =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                addView(title)
+                addView(version)
+            }
+        val header =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(left)
+                addView(percent)
+            }
+        val bar =
+            ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = 0
+                isIndeterminate = false
+                progressDrawable = UpdateProgressDrawable(activity)
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(8),
+                    ).apply { topMargin = dp(18) }
+            }
+        val detail =
+            TvTextView(activity).apply {
+                text = "已下载 0.0 MB / ${mbText(update.size)} MB"
+                textSize = UiType.CAPTION
+                setTextColor(TvStyle.muted)
+                setPadding(0, dp(7), 0, 0)
+            }
+        val cancel = actionButton("取消")
+        cancel.layoutParams = LinearLayout.LayoutParams(dp(112), dp(44))
+        val footer =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.END
+                setPadding(0, dp(20), 0, 0)
+                addView(cancel)
+            }
+        val content =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(24), dp(22), dp(24), dp(18))
+                addView(header)
+                addView(bar)
+                addView(detail)
+                addView(footer)
+            }
         val dialog =
             AlertDialog.Builder(activity)
-                .setTitle("正在下载 ${update.versionName}")
-                .setMessage("0%")
-                .setNegativeButton("取消", null)
+                .setView(content)
                 .setCancelable(false)
                 .create()
+        styleDialog(dialog)
         progressDialog = dialog
+        progressBarView = bar
+        progressPercentView = percent
+        progressDetailView = detail
         dialog.setOnDismissListener {
-            if (progressDialog === dialog) progressDialog = null
+            if (progressDialog === dialog) {
+                progressDialog = null
+                progressBarView = null
+                progressPercentView = null
+                progressDetailView = null
+            }
         }
         dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+        cancel.setOnClickListener {
             interrupt()
             dialog.dismiss()
             updateStatus("已取消下载，继续使用当前版本")
         }
+        if ((activity as? MainActivity)?.isTouchUi() != true) cancel.requestFocus()
         val ticket = generation + 1
         work(
             {
-                repository.download(update, apk) { percent ->
+                repository.download(update, apk) { value ->
                     main.post {
-                        if (generation == ticket && active) dialog.setMessage("$percent%")
+                        if (generation == ticket && active) {
+                            val shown = value.coerceIn(0, 100)
+                            progressBarView?.progress = shown
+                            progressPercentView?.text = "$shown%"
+                            progressDetailView?.text =
+                                "已下载 ${mbText(update.size * shown / 100)} MB / ${mbText(update.size)} MB"
+                        }
                     }
                 }
                 validateApk(update)
@@ -585,4 +816,56 @@ class AppUpdater(
             { updateStatus("准备安装失败，请重试") },
         )
     }
+}
+
+/** 更新下载进度条：圆角轨道 + 主题红色填充，避免系统默认细线在高分屏上发灰。 */
+private class UpdateProgressDrawable(context: Context) : Drawable() {
+    private val density = context.resources.displayMetrics.density
+    private val track =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = TvStyle.raised
+            style = Paint.Style.FILL
+        }
+    private val fill =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = TvStyle.selection
+            style = Paint.Style.FILL
+        }
+    private val rect = RectF()
+
+    override fun draw(canvas: Canvas) {
+        val bounds = bounds
+        if (bounds.isEmpty) return
+        val radius = bounds.height() / 2f
+        rect.set(bounds)
+        canvas.drawRoundRect(rect, radius, radius, track)
+        val ratio = level / 10_000f
+        if (ratio > 0f) {
+            rect.set(bounds.left.toFloat(), bounds.top.toFloat(), bounds.left + bounds.width() * ratio, bounds.bottom.toFloat())
+            canvas.drawRoundRect(rect, radius, radius, fill)
+        }
+    }
+
+    override fun onLevelChange(level: Int): Boolean {
+        invalidateSelf()
+        return true
+    }
+
+    override fun setAlpha(alpha: Int) {
+        track.alpha = alpha
+        fill.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        track.colorFilter = colorFilter
+        fill.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    override fun getIntrinsicHeight(): Int = (8 * density).toInt()
+    override fun getIntrinsicWidth(): Int = (120 * density).toInt()
 }
