@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50027,
-  "versionName": "4.7.8",
+  "versionCode": 50028,
+  "versionName": "4.7.9",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.8：小智面板弹出键盘时自动切成紧凑布局，顶部留白压到 8dp 并隐藏提示行，聊天记录不再被挤成一条；键盘收起恢复原高度。",
+  "notes": "4.7.9：电视首页把「小智 AI」从单个麦克风图标改成带文字的红色胶囊入口，遥控器选中会放大；手机遥控面板顶部新增大条「✦ 小智 AI 找剧」按钮，点开直接在手机上聊、电视上播。",
   "apk": {
-    "name": "santangguo-4.7.8.apk",
-    "size": 34092390,
-    "sha256": "86f48781ee2ddb8d2390e2d481192f3a80431adc9b8deacad32bc0c96345d8f2",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
+    "name": "santangguo-4.7.9.apk",
+    "size": 34108786,
+    "sha256": "3cb1913a2248d27ca8f9710757ef34402018baaffff5b2111ac0b9601444e287",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.9/santangguo-4.7.9.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.8/santangguo-4.7.8.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.9/santangguo-4.7.9.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.9/santangguo-4.7.9.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.9/santangguo-4.7.9.apk"
     ]
   }
 }

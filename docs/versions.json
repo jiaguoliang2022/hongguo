@@ -170,6 +170,18 @@
       "sha256": "86f48781ee2ddb8d2390e2d481192f3a80431adc9b8deacad32bc0c96345d8f2",
       "apk": "santangguo-4.7.8.apk",
       "source": "santangguo-4.7.8-source.zip"
+    },
+    {
+      "versionName": "4.7.9",
+      "versionCode": 50028,
+      "tag": "tangsanguo-4.7.9",
+      "publishedAt": "2026-12-05",
+      "badge": "小智入口",
+      "notes": "电视首页文字胶囊入口 · 遥控面板大按钮入口",
+      "size": 34108786,
+      "sha256": "3cb1913a2248d27ca8f9710757ef34402018baaffff5b2111ac0b9601444e287",
+      "apk": "santangguo-4.7.9.apk",
+      "source": "santangguo-4.7.9-source.zip"
     }
   ]
 }
