@@ -946,29 +946,6 @@ class MainActivity : Activity() {
                     },
                 )
             }
-        syncEntryChip =
-            text("⇅ 追剧同步", 12f, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(8), dp(14), dp(8))
-                background =
-                    TvStyle.shape(
-                        this@MainActivity,
-                        Color.argb(196, 24, 30, 38),
-                        Color.argb(70, 255, 255, 255),
-                        18,
-                    )
-                isFocusable = false
-                visibility = View.GONE
-                setOnClickListener { deviceConsole.show(1) }
-            }.also { chip ->
-                contentHost.addView(
-                    chip,
-                    FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-                        bottomMargin = dp(96)
-                        rightMargin = dp(14)
-                    },
-                )
-            }
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateModeRescueChip() }
         updateModeRescueChip()
         main.postDelayed(syncChipTicker, 1500)
@@ -3327,6 +3304,23 @@ class MainActivity : Activity() {
         fun pending(label: String) {
             Toast.makeText(this, "${label}功能暂未接入，可在设置中登录红果", Toast.LENGTH_SHORT).show()
         }
+        val syncCircle =
+            text("⇅", 20f, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                background =
+                    TvStyle.shape(
+                        this@MainActivity,
+                        Color.argb(196, 20, 24, 31),
+                        Color.argb(46, 255, 255, 255),
+                        22,
+                    )
+                elevation = dp(2).toFloat()
+                isClickable = true
+                contentDescription = "打开追剧同步"
+                setOnClickListener { deviceConsole.show(1) }
+            }
+        topRow.addView(syncCircle, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
+        syncEntryChip = syncCircle
         topRow.addView(circle(R.drawable.ic_home_mic, "小智 AI 语音") { showAiFinder() }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
         topRow.addView(circle(R.drawable.ic_home_swipe, "刷一刷") { switchTab(8) }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
         topRow.addView(circle(R.drawable.ic_home_chart, "榜单") { switchTab(2) }, lp(dp(44), dp(44)).apply { leftMargin = dp(8) })
@@ -3423,12 +3417,15 @@ class MainActivity : Activity() {
         hero.postDelayed(cycle, 5200)
         hero.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewAttachedToWindow(v: View) {
+                    updateSyncEntryChip()
+                }
                 override fun onViewDetachedFromWindow(v: View) {
                     main.removeCallbacks(cycle)
                 }
             },
         )
+        updateSyncEntryChip()
     }
 
     /** 追剧页顶部更多菜单：只放常用操作，避免把标题栏塞满图标。 */
@@ -4732,7 +4729,7 @@ class MainActivity : Activity() {
 
     private fun updateSyncEntryChip() {
         val chip = syncEntryChip ?: return
-        if (!::deviceConsole.isInitialized || !phoneUi() || screen != "catalog" || collection != null || (tab != 0 && tab != 4) || !deviceConsole.homeEntryEnabled()) {
+        if (!::deviceConsole.isInitialized || !phoneUi() || screen != "catalog" || collection != null || tab != 0 || !deviceConsole.homeEntryEnabled()) {
             chip.visibility = View.GONE
             return
         }
@@ -4740,10 +4737,10 @@ class MainActivity : Activity() {
         val syncing = deviceConsole.statusShort().startsWith("同步中")
         chip.visibility = View.VISIBLE
         chip.text = when {
-            syncing -> "⇅ 同步中…"
-            connected -> "⇅ 同步 · 已连接"
-            deviceConsole.statusShort().startsWith("同步异常") -> "⇅ 同步异常 · 点按查看"
-            else -> "⇅ 追剧同步"
+            syncing -> "⇅"
+            connected -> "⇅"
+            deviceConsole.statusShort().startsWith("同步异常") -> "!"
+            else -> "⇅"
         }
         chip.contentDescription = "打开追剧同步，${deviceConsole.statusShort()}，${deviceConsole.lastSyncLabel()}"
         chip.background =
@@ -4751,7 +4748,7 @@ class MainActivity : Activity() {
                 this,
                 if (connected) Color.argb(210, 22, 101, 52) else Color.argb(196, 24, 30, 38),
                 if (connected) Color.argb(100, 134, 239, 172) else Color.argb(70, 255, 255, 255),
-                18,
+                22,
             )
     }
 
@@ -14024,8 +14021,12 @@ class MainActivity : Activity() {
             exitApp()
             return
         }
-        // 电视：焦点已经在左侧导航栏时，返回即退出（内容区先收焦点，避免误触直接关掉）。
-        if (screen == "catalog" && !phoneUi() && catalogShell?.hasNavigationFocus == true) {
+        // 电视：顶层主页面（发现/排行榜/追剧/最近观看）无论在导航栏还是内容卡片上，
+        // 返回都直接退出；设置只在根分组 0 时退出，子分组仍先退回设置分类。
+        if (
+            screen == "catalog" && !phoneUi() && collection == null &&
+                (tab == 0 || tab == 2 || tab == 3 || tab == 4 || (tab == 6 && settingsGroup == 0))
+        ) {
             exitApp()
             return
         }

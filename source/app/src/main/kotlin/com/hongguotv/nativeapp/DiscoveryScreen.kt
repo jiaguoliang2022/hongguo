@@ -21,6 +21,7 @@ internal class DiscoveryScreen(
         (DiscoverySelection, DiscoveryCursor?, (FilteredDiscoveryPage?, Throwable?) -> Unit) -> Unit,
 ) : LinearLayout(context) {
     private val types = LinearLayout(context)
+    private lateinit var header: LinearLayout
     private val groups = LinearLayout(context).apply { orientation = VERTICAL }
     private val scroll =
         ScrollView(context).apply {
@@ -66,7 +67,11 @@ internal class DiscoveryScreen(
         if (!phone) state.expanded = false
         if (phone) setPadding(dp(16), 0, dp(16), 0)
         val bar = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        val header = LinearLayout(context).apply { orientation = VERTICAL }
+        header = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setBackgroundColor(TvStyle.background)
+            setPadding(0, 0, 0, dp(8))
+        }
         header.addView(TvTextView(context).apply {
             text = "找剧"; textSize = UiType.snap(if (phone) 22f else 28f); setTextColor(TvStyle.text)
             typeface = TvType.strong
@@ -153,6 +158,8 @@ internal class DiscoveryScreen(
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b + headerOffset)
         scrollTo(0, headerOffset)
+        // 整页被向上滚动后，把筛选头钉回原位，避免上一排卡片从透明区域下面透出来。
+        if (::header.isInitialized) header.translationY = headerOffset.toFloat()
     }
 
     private fun resetHeaderOffset() {
