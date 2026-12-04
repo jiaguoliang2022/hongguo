@@ -37,10 +37,18 @@ internal class PlayerTouchController(
         val onVolumeStep: (Int) -> Unit,
         val onFrameToggle: () -> Unit,
         val onHud: (String) -> Unit,
+        val onBack: () -> Unit,
     )
 
     private val touchSlop = ViewConfiguration.get(activity).scaledTouchSlop
     private val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val density = activity.resources.displayMetrics.density
+
+    // 边缘返回手势：全屏横屏时不少 ROM 会屏蔽系统侧边返回，这里自带一份兜底。
+    private val edgeZonePx = 26f * density
+    private val edgeTravelPx = 64f * density
+    private var edgeSide = 0
+    private var edgeBackFired = false
 
     private var accumulatedSeek = 0L
     private var lastSeekAt = 0L
@@ -116,6 +124,13 @@ internal class PlayerTouchController(
                 dragging = false
                 longPressing = false
                 volumeSteps = 0
+                edgeBackFired = false
+                val width = view.width.coerceAtLeast(1)
+                edgeSide = when {
+                    event.x <= edgeZonePx -> -1
+                    event.x >= width - edgeZonePx -> 1
+                    else -> 0
+                }
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -128,7 +143,17 @@ internal class PlayerTouchController(
                         dragBrightness = downX < view.width * 0.5f
                         startValue = currentBrightness()
                     } else if (dx > touchSlop && dx > dy) {
-                        // 横向拖动交给控制层/系统，不抢事件。
+                        // 从屏幕左/右边缘向内横滑：系统侧边返回在横屏全屏时可能被 ROM 屏蔽，
+                        // 这里自己判定一次，保证播放页任何方向都能手势返回。
+                        if (!edgeBackFired && edgeSide != 0 && dx > dy * 1.6f) {
+                            val inward = if (edgeSide < 0) event.x - downX else downX - event.x
+                            if (inward > edgeTravelPx) {
+                                edgeBackFired = true
+                                actions.onBack()
+                                return true
+                            }
+                        }
+                        // 其余横向拖动交给控制层/系统，不抢事件。
                         return false
                     }
                 }

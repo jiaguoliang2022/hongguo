@@ -50,6 +50,18 @@
       "sha256": "a42a42bac00c89d6de2f8509f3aadb7fbda0b6e65636418b3991882f68e3099a",
       "apk": "santangguo-4.6.187.apk",
       "source": "santangguo-4.6.187-source.zip"
+    },
+    {
+      "versionName": "4.6.188",
+      "versionCode": 50008,
+      "tag": "tangsanguo-4.6.188",
+      "publishedAt": "2026-12-04",
+      "badge": "播放页手势返回",
+      "notes": "播放页边缘横滑返回 · 全屏横屏可用 · 系统返回回调强引用",
+      "size": 9764891,
+      "sha256": "a6c3c2158ab34317b110cbe8ec7e644f321a48919af351923b3076891a806b81",
+      "apk": "santangguo-4.6.188.apk",
+      "source": "santangguo-4.6.188-source.zip"
     }
   ]
 }

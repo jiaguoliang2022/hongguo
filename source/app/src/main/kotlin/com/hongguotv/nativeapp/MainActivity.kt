@@ -401,6 +401,8 @@ class MainActivity : Activity() {
     private var sleepStopped = false
     private var playerView: PlayerView? = null
     private var touchController: PlayerTouchController? = null
+    /** API 33+ 手势返回回调，持有强引用以便 onDestroy 注销。 */
+    private var backInvokedCallback: Any? = null
     private var gestureHud: TextView? = null
     private var savedScreenBrightness = -1f
     private var panelAutoHide: Runnable? = null
@@ -912,9 +914,12 @@ class MainActivity : Activity() {
         }
         ViewCompat.requestApplyInsets(contentHost)
         if (Build.VERSION.SDK_INT >= 33) {
+            val callback = android.window.OnBackInvokedCallback { handleBackRequest() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-            ) { handleBackRequest() }
+                callback,
+            )
+            backInvokedCallback = callback
         }
         modeRescueChip =
             text("↩ 切回适配界面", 13f, Color.WHITE).apply {
@@ -13639,6 +13644,7 @@ class MainActivity : Activity() {
                 showGestureHud("画面 " + library.frameMode.label)
             },
             onHud = { showGestureHud(it) },
+            onBack = { handleBackRequest() },
         )
         touchController = PlayerTouchController(this, actions)
         view.setOnTouchListener(touchController)
@@ -14413,6 +14419,12 @@ class MainActivity : Activity() {
 
     // 页面销毁时释放播放器、请求和工作线程，避免资源继续持有旧 Activity。
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            (backInvokedCallback as? android.window.OnBackInvokedCallback)?.let {
+                runCatching { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            }
+        }
+        backInvokedCallback = null
         main.removeCallbacks(syncChipTicker)
         deviceConsole.destroy()
         phoneConsole.stop()
