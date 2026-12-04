@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "base": "4.6.184",
+  "note": "历史版本从 4.6.184 起保留；新版本发布后追加到 versions 数组。",
+  "versions": [
+    {
+      "versionName": "4.6.184",
+      "versionCode": 50004,
+      "tag": "tangsanguo-4.6.184",
+      "publishedAt": "2026-12-03",
+      "badge": "稳定基础版",
+      "notes": "云预约独立页 · 锁屏/息屏后台播放 · 深色玻璃 UI 打磨",
+      "size": 9754279,
+      "sha256": "84f3372495212e93e5c6719f4582910c251eedbdc43dceaeb2eeaff15e267084",
+      "apk": "santangguo-4.6.184.apk",
+      "source": "santangguo-4.6.184-source.zip"
+    }
+  ]
+}
