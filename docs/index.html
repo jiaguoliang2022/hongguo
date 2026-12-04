@@ -88,47 +88,66 @@ h1 em{font-style:normal;background:linear-gradient(92deg,#ff9a7a,#ff4b3a 45%,#ff
 .meta{display:flex;flex-wrap:wrap;gap:18px;margin-top:26px;color:var(--muted);font-size:12.5px}
 .meta b{color:#d8d8dd;font-weight:600}
 
-/* 手机模型 */
+/* 真机截图外框 */
 .phone-stage{position:relative;display:flex;justify-content:center}
 .phone{
-  position:relative;width:250px;aspect-ratio:9/18.6;border-radius:40px;padding:9px;
-  background:linear-gradient(160deg,#3a3a40,#141417 42%,#2c2c31);
-  box-shadow:0 40px 90px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.06);
-  transform:rotate(-3deg);transition:transform .5s var(--ease);
+  position:relative;width:clamp(224px,20vw,296px);aspect-ratio:1200/2670;border-radius:46px;padding:7px;
+  background:linear-gradient(155deg,#4a4a52,#17171b 42%,#33333a);
+  box-shadow:0 50px 110px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.10);
+  transform:rotate(-3deg);transition:transform .55s var(--ease);
 }
 .phone:hover{transform:rotate(0) translateY(-6px)}
-.screen{
-  width:100%;height:100%;border-radius:32px;overflow:hidden;position:relative;
-  background:linear-gradient(170deg,#20181f,#0b0b0e 46%,#181014);
-  display:flex;flex-direction:column;justify-content:flex-end;
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top center;border-radius:39px;display:block;background:#0b0b0e}
+.phone.small{width:236px}
+.glow{position:absolute;width:360px;height:360px;border-radius:50%;filter:blur(70px);background:rgba(255,90,69,.22);z-index:0;top:20px;right:-30px}
+
+/* 图文左右块 */
+.spot{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+.spot.flip .spot-media{order:-1}
+.spot-copy h2{margin-bottom:14px}
+.spot-copy p{color:#a8a8af;font-size:15px;margin:0}
+.bullets{list-style:none;padding:0;margin:26px 0 0}
+.bullets li{position:relative;padding-left:22px;margin-bottom:15px;font-size:14.5px;line-height:1.65;color:#a9a9b0}
+.bullets li:last-child{margin-bottom:0}
+.bullets li:before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:linear-gradient(180deg,#ff8a6b,#ff3b30)}
+.bullets b{color:#f1f1f4;font-weight:600}
+.fine{font-size:12.5px;color:#75757c;margin-top:20px;line-height:1.75}
+.fine.rule{margin-top:26px;padding-top:18px;border-top:1px solid rgba(255,255,255,.09);color:#8b8b92}
+
+/* 小智对话演示 */
+.chat{
+  position:relative;border-radius:30px;padding:24px 22px;
+  border:1px solid rgba(255,255,255,.12);
+  background:
+    radial-gradient(420px 240px at 85% 0%,rgba(255,90,69,.18),transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.018));
 }
-.screen:before{
-  content:"";position:absolute;inset:0;
-  background:radial-gradient(240px 180px at 70% 18%,rgba(255,120,90,.30),transparent 70%),
-             radial-gradient(220px 200px at 20% 62%,rgba(110,80,255,.20),transparent 70%);
-}
-.notch{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:74px;height:19px;border-radius:999px;background:#000;z-index:3}
-.screen-ui{position:relative;z-index:2;padding:16px 15px 18px}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:9.5px;color:#ffd9d1;background:rgba(255,90,69,.16);border:1px solid rgba(255,90,69,.34);padding:3px 8px;border-radius:999px}
-.drama-title{margin:12px 0 6px;font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
-.drama-sub{font-size:10.5px;color:#9d9aa2}
-.rows{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px}
-.tile{aspect-ratio:3/4;border-radius:9px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.07)}
-.tile:nth-child(2){background:linear-gradient(160deg,rgba(255,140,90,.38),rgba(255,60,60,.10))}
-.tile:nth-child(4){background:linear-gradient(160deg,rgba(110,120,255,.34),rgba(60,60,140,.12))}
-.playbar{
-  margin-top:16px;display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:16px;
-  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);
-  backdrop-filter:blur(10px);
-}
-.play-dot{width:26px;height:26px;border-radius:50%;background:linear-gradient(180deg,#ff6a56,#ff3323);display:grid;place-items:center;font-size:9px;color:#fff;flex:0 0 auto}
-.bar{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.16);position:relative}
-.bar i{position:absolute;left:0;top:0;bottom:0;width:46%;border-radius:99px;background:linear-gradient(90deg,#ff9a7a,#ff3b2f)}
-.glow{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(70px);background:rgba(255,90,69,.22);z-index:0;top:20px;right:-30px}
+.chat-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.chat-head .mark{width:30px;height:30px;border-radius:10px}
+.chat-head b{font-size:15px;font-weight:600}
+.chat-head span{font-size:11.5px;color:#83d6a0;margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+.chat-head span:before{content:"";width:6px;height:6px;border-radius:50%;background:#34d07a;box-shadow:0 0 0 4px rgba(52,208,122,.14)}
+.bubble{max-width:90%;padding:12px 15px;border-radius:18px;font-size:13.5px;line-height:1.6;margin-bottom:10px;color:#e9e9ee}
+.bubble.me{margin-left:auto;background:linear-gradient(180deg,#ff6a56,#ff3b2f);color:#fff;border-bottom-right-radius:6px}
+.bubble.ai{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.09);border-bottom-left-radius:6px}
+.bubble.ai .who{display:block;font-size:10.5px;color:#ffb0a2;margin-bottom:3px;letter-spacing:.05em}
+.mini-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 10px}
+.mini{aspect-ratio:3/4;border-radius:10px;overflow:hidden;position:relative;border:1px solid rgba(255,255,255,.10)}
+.mini span{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 6px;font-size:9.5px;line-height:1.35;background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.mini i{display:block;font-size:7.5px;color:#a5a5ad;font-style:normal;margin-top:1px}
+.mini.a{background:linear-gradient(150deg,#6b2417,#170806)}
+.mini.b{background:linear-gradient(150deg,#4a3a13,#0b0903)}
+.mini.c{background:linear-gradient(150deg,#23262f,#08080b)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chips span{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font-size:12px;color:#c6c6cd;background:rgba(255,255,255,.03)}
 @media(max-width:900px){
   .hero{padding:58px 0 40px}
   .hero-inner{grid-template-columns:1fr;gap:38px}
-  .phone{width:206px;transform:none}
+  .phone{width:224px;transform:none}
+  .phone.small{width:224px}
+  .spot{grid-template-columns:1fr;gap:34px}
+  .spot.flip .spot-media{order:0}
+  .spot-media{justify-self:center}
 }
 
 /* ---------- 通用区块 ---------- */
@@ -275,6 +294,7 @@ footer a:hover{color:#fff}
   <div class="wrap nav">
     <a class="brand" href="#top"><span class="mark">唐</span><span>唐三果</span></a>
     <nav class="nav-links">
+      <a href="#ai">AI 小智</a>
       <a href="#value">为什么用它</a>
       <a href="#features">功能</a>
       <a href="#start">三分钟上手</a>
@@ -292,7 +312,7 @@ footer a:hover{color:#fff}
       <div>
         <div class="eyebrow"><i></i><span>手机 · 电视 · 同一套内容与进度</span></div>
         <h1>一个安装包<br>把短剧<em>搬上大屏</em></h1>
-        <p class="lede">唐三果面向手机和电视做同一件事：找剧快、打开就播、看得清。追剧进度、预约、收藏在两端能接上，遥控器也不用学，手机上划两下就行。</p>
+        <p class="lede">唐三果面向手机和电视做同一件事：找剧快、打开就播、看得清。追剧进度、预约、收藏在两端能接上，遥控器也不用学，手机上划两下就行；懒得动手，直接对小智说一句。</p>
         <div class="cta-row">
           <a class="btn btn-primary" id="topDownload" href="#download">下载 Android 安装包 <small id="topVer">4.7.3</small></a>
           <a class="btn btn-ghost" href="#start">先看怎么用</a>
@@ -305,27 +325,50 @@ footer a:hover{color:#fff}
       </div>
       <div class="phone-stage">
         <div class="glow"></div>
-        <div class="phone">
-          <div class="notch"></div>
-          <div class="screen">
-            <div class="screen-ui">
-              <span class="pill">正在播放 · 1080P</span>
-              <div class="drama-title">万妖图录传<br>第十五季</div>
-              <div class="drama-sub">玄幻 · 全 187 集 · 追到第 8 集</div>
-              <div class="rows">
-                <div class="tile"></div><div class="tile"></div><div class="tile"></div>
-                <div class="tile"></div><div class="tile"></div><div class="tile"></div>
-              </div>
-              <div class="playbar">
-                <span class="play-dot">▶</span>
-                <span class="bar"><i></i></span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <figure class="phone">
+          <img src="assets/home.jpg" width="760" height="1691" alt="唐三果手机端发现页：万妖图录传第十五季、热门剧与底部导航">
+        </figure>
       </div>
     </div>
   </div>
+
+
+  <!-- ===== AI 小智 ===== -->
+  <section id="ai">
+    <div class="wrap">
+      <div class="spot">
+        <div class="spot-copy reveal">
+          <div class="kicker">AI 小智 · 内置语音助手</div>
+          <h2>懒得打字？<br>说一句，剧就开了。</h2>
+          <p>小智不是只陪你聊天的机器人，它接在片库和播放器上：找剧、推荐、看榜单、开播、跳到第几集、查预约，说完就执行。</p>
+          <ul class="bullets">
+            <li><b>说了就办。</b>“播放”“暂停”“下一集”“看第 8 集”“重播”由本机直接执行，不等云端慢慢确认。</li>
+            <li><b>听得懂短句。</b>“来点玄幻”“不要霸总”“猜我喜欢”“今天什么最火”，一句话就出卡片。</li>
+            <li><b>记得上下文。</b>“换一部”“刚才那部”“我看到哪了”，面板关过、App 重启过也能接上。</li>
+            <li><b>手机说话，电视播。</b>电视没有麦克风也能用：手机上说完，话直接送进电视的小智面板。</li>
+            <li><b>会出声。</b>回复优先播服务端语音，躺着追剧不用盯着屏幕看字。</li>
+          </ul>
+          <p class="fine rule">第一次用：设置 → 小智 AI 设备 → 手机号登录，App 会自动把这台设备绑到你的小智账号，状态显示“已绑定”就能直接聊。之后在首页大图右上角点麦克风圆钮说话即可。</p>
+        </div>
+        <div class="spot-media reveal">
+          <div class="chat">
+            <div class="chat-head"><span class="mark">智</span><b>小智</b><span>在线</span></div>
+            <div class="bubble me">来点玄幻，别太虐</div>
+            <div class="bubble ai"><span class="who">小智</span>好，按你平时的口味挑几部～</div>
+            <div class="mini-cards">
+              <div class="mini a"><span>万妖图录传<i>全 187 集</i></span></div>
+              <div class="mini b"><span>灵葫仙缘<i>全 1000 集</i></span></div>
+              <div class="mini c"><span>废土黑作坊<i>第二季</i></span></div>
+            </div>
+            <div class="bubble me">就第一部，播第八集</div>
+            <div class="bubble ai"><span class="who">小智</span>好，那就看《万妖图录传》第 8 集～</div>
+            <div class="chips"><span>找剧</span><span>猜我喜欢</span><span>热播榜</span><span>直接播放</span><span>第 N 集</span><span>继续观看</span><span>我的预约</span></div>
+          </div>
+          <p class="fine" style="text-align:center">对话示意，实际回复由小智生成</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== 价值 ===== -->
   <section id="value">
@@ -412,6 +455,32 @@ footer a:hover{color:#fff}
     </div>
   </section>
 
+
+  <!-- ===== 播放页实拍 ===== -->
+  <section id="player">
+    <div class="wrap">
+      <div class="spot flip">
+        <div class="spot-copy reveal">
+          <div class="kicker">播放页</div>
+          <h2>控制条会自己让开，<br>弹幕也归你管。</h2>
+          <p>播放页只留必要的东西：点一下画面调出控制条，5 秒不动自动收起，字幕和画面始终完整。</p>
+          <ul class="bullets">
+            <li><b>弹幕单击开关，长按进设置。</b>位置（上 / 中 / 下）、行数、字号、速度、描边、防重叠都能调。</li>
+            <li><b>一行搞定播放。</b>快退 / 暂停 / 快进、倍速、追剧、“弹”、设置、全屏，都在拇指够得到的位置。</li>
+            <li><b>进度不用记。</b>退出、切后台、息屏都按秒保存，下次点“继续第 N 集”直接接上。</li>
+            <li><b>已下载的优先本地播。</b>网络不好也不会转圈，下载中心能暂停、续传、批量清理。</li>
+          </ul>
+        </div>
+        <div class="spot-media reveal">
+          <figure class="phone small">
+            <img src="assets/player.jpg" width="760" height="1691" alt="唐三果手机端播放页：弹幕、字幕、进度条与底部控制条">
+          </figure>
+          <p class="fine" style="text-align:center">手机端播放页实拍 · 竖屏时 16:9 画面居中，上下留黑</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== 上手 ===== -->
   <section id="start">
     <div class="wrap">
@@ -468,7 +537,9 @@ footer a:hover{color:#fff}
         <div class="tip reveal"><span class="k">画质</span><p>播放页点“720P / 1080P”切清晰度；画面发糊时先看这里，再看“设置 → 画质增强”。</p></div>
         <div class="tip reveal"><span class="k">卡顿</span><p>播放卡顿面板里换“解码方式”，或点“软解重试”；仍失败会自动按容器重新识别一次。</p></div>
         <div class="tip reveal"><span class="k">弹幕</span><p>电视上“弹幕”按钮点一下就是开关，长按才进设置；手机上在播放页点“弹”开右侧抽屉。</p></div>
-        <div class="tip reveal"><span class="k">预约</span><p>详情页点“云预约”就记在本机，不需要登录；上线后本机弹通知，点通知直接进详情。</p></div>
+        <div class="tip reveal"><span class="k">小智</span><p>首页大图右上角第二个圆钮就是麦克风；电视没麦克风时，用手机小智把话送过去。</p></div>
+        <div class="tip reveal"><span class="k">圆钮</span><p>大图右上角那排从右往左：追剧日历、榜单、刷一刷、小智语音、追剧同步，找不到入口时先看这里。</p></div>
+        <div class="tip reveal"><span class="k">下载</span><p>详情页点下载，选集数和清晰度；下载中心能暂停、续传，完成后播放自动走本地文件。</p></div>
       </div>
     </div>
   </section>
@@ -508,6 +579,7 @@ footer a:hover{color:#fff}
         <details><summary><span>播放卡顿、画面发绿或黑屏？</span></summary><p>播放页弹出“播放卡顿”面板时，先换解码方式；仍然不行点“软解重试”（会保留进度）。若提示解析失败，App 会自动改用容器嗅探再试一次。</p></details>
         <details><summary><span>为什么以前检查更新总是超时？</span></summary><p>旧版的几条更新线路都指向同一个清单文件，某个版本发布时漏传了这个文件，几条路就一起失效了。现在清单已补齐，并增加了独立备份地址，检查更新会并发竞速，取最先成功的那条。</p></details>
         <details><summary><span>手机连不上电视？</span></summary><p>确认两台设备在同一个 Wi-Fi（电视插网线、手机连 5G 热点不行）。电视端保持前台，进“设置 → 手机遥控 · 连接状态”能看到服务是否在跑。</p></details>
+        <details><summary><span>小智说话没反应，或提示未绑定？</span></summary><p>先在“设置 → 小智 AI 设备”用手机号登录，App 会自动把本机绑到你的小智账号，状态变成“已绑定”再试。没有绑定时只会执行本机简单指令（播放、下一集这类），复杂对话不会有回复；如果一直“正在连接”，换一下网络再重连。</p></details>
         <details><summary><span>预约要登录吗？换机会丢吗？</span></summary><p>不需要登录。预约先存在本机，上线时本机提醒；在“云预约”页可以导出备份文件，换机后恢复即可，手机和电视之间也能局域网合并。</p></details>
       </div>
     </div>
