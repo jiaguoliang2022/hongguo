@@ -95,7 +95,7 @@ class EpisodePanel(
         }
         head.addView(
             downloadText("选集", 17f, Color.WHITE).apply {
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 contentDescription = "选集，第 ${current + 1} 集，共 $count 集"
             },
             LinearLayout.LayoutParams(0, -2, 1f),
@@ -162,7 +162,7 @@ class EpisodePanel(
     private fun tabButton(label: String, index: Int): TextView =
         downloadText(label, 14f, if (tab == index) Color.WHITE else Color.argb(220, 255, 255, 255)).apply {
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             background = if (tab == index) {
                 downloadRound(accentAlpha(40), 16, downloadAccent)
             } else {

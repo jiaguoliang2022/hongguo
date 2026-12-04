@@ -27,10 +27,10 @@ class XiaozhiActivationCard(
     private val onBound: () -> Unit = {},
 ) : LinearLayout(context) {
 
-    private val codeText = TextView(context)
-    private val macText = TextView(context)
-    private val statusText = TextView(context)
-    private val primary = TextView(context)
+    private val codeText = TvTextView(context)
+    private val macText = TvTextView(context)
+    private val statusText = TvTextView(context)
+    private val primary = TvTextView(context)
     private var last: XiaozhiDevice.State = device.stored()
     private var notice = ""
 
@@ -40,15 +40,15 @@ class XiaozhiActivationCard(
         background = TvStyle.shape(context, Color.parseColor("#241A16"), Color.parseColor("#7C3A1D"), 18)
 
         addView(
-            TextView(context).apply {
+            TvTextView(context).apply {
                 text = "🔗  激活小智 AI 助手"
                 setTextColor(TvStyle.text)
                 textSize = UiType.snap(17f)
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
             }
         )
         addView(
-            TextView(context).apply {
+            TvTextView(context).apply {
                 text = "绑定后能和小智连续对话、换集、播放；未绑定时先登录一次，绑定后自动继续刚才的话。"
                 setTextColor(TvStyle.muted)
                 textSize = UiType.snap(11.5f)
@@ -78,7 +78,7 @@ class XiaozhiActivationCard(
             textSize = UiType.snap(30f)
             letterSpacing = 0.16f
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
         }
         codeBox.addView(codeText, LayoutParams(-1, -2))
         macText.apply {
@@ -112,7 +112,7 @@ class XiaozhiActivationCard(
             background = TvStyle.shape(context, TvStyle.accent, TvStyle.accent, 12)
             setTextColor(Color.WHITE)
             textSize = UiType.snap(13f)
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             isClickable = true
             // 电视遥控器：激活/重连按钮必须能被方向键选中，聚焦时给出明显描边。
             isFocusable = true
@@ -141,7 +141,7 @@ class XiaozhiActivationCard(
         )
 
         val retry =
-            TextView(context).apply {
+            TvTextView(context).apply {
                 text = "立即检测一次"
                 setTextColor(TvStyle.muted)
                 textSize = UiType.snap(11.5f)
@@ -248,7 +248,7 @@ class XiaozhiActivationCard(
     }
 
     private fun action(label: String, bgColor: Int, fgColor: Int, filled: Boolean = true, onClick: () -> Unit): TextView =
-        TextView(context).apply {
+        TvTextView(context).apply {
             text = label
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(10), dp(8), dp(10))

@@ -84,7 +84,7 @@ internal class TvSearchPanel(
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     private fun label(value: String, size: Float = 18f) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(TvStyle.muted)
@@ -92,7 +92,7 @@ internal class TvSearchPanel(
         }
 
     private fun action(value: String, click: (View) -> Unit) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             id = View.generateViewId()
             text = value
             textSize = UiType.snap(18f)
@@ -171,7 +171,7 @@ internal class TvSearchPanel(
             leftScroll,
             LayoutParams(dp(if (compact) 206 else 248), -1).apply { rightMargin = dp(36) },
         )
-        left.addView(label("搜索", 30f).apply { setTextColor(TvStyle.text); typeface = android.graphics.Typeface.DEFAULT_BOLD })
+        left.addView(label("搜索", 30f).apply { setTextColor(TvStyle.text); typeface = TvType.strong })
 
         left.addView(input, LayoutParams(-1, dp(48)))
         val keyboard =

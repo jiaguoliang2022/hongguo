@@ -7,9 +7,9 @@ import android.graphics.Color
 import android.widget.TextView
 
 /** Icon-only transport control; text remains the accessible action name. */
-internal class PlaybackIconButton(context: Context, private val action: String) : TextView(context) {
-    /** 播放主按钮用白色底板时把图标切成深色，其余按钮保持白色线性图标。 */
-    var iconInk: Int = TvStyle.text
+internal class PlaybackIconButton(context: Context, private val action: String) : TvTextView(context) {
+    /** 播放控件永远压在视频/深色玻璃上，默认用白色图标；白色播放底板再单独切深色。 */
+    var iconInk: Int = Color.WHITE
     var plateColor: Int = Color.TRANSPARENT
     init {
         id = generateViewId()
@@ -21,8 +21,9 @@ internal class PlaybackIconButton(context: Context, private val action: String) 
         paintFocus()
     }
     private fun paintFocus() {
+        val ring = if (plateColor == Color.WHITE) Color.rgb(13, 16, 22) else Color.WHITE
         background = TvStyle.shape(context, plateColor,
-            if (hasFocus()) TvStyle.text else Color.TRANSPARENT, radius = if (plateColor != Color.TRANSPARENT) 24 else 12)
+            if (hasFocus()) ring else Color.TRANSPARENT, radius = if (plateColor != Color.TRANSPARENT) 24 else 12)
         invalidate()
     }
     override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {

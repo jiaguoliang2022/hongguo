@@ -47,9 +47,9 @@ internal class ContinuousCatalogView(
 
     var onBrowsePosition: ((Int) -> Unit)? = null
     var onGridFocus: ((Boolean) -> Unit)? = null
-    private val fullTitle = TextView(context).apply {
+    private val fullTitle = TvTextView(context).apply {
         textSize = UiType.snap(16f)
-        setTextColor(Color.WHITE)
+        setTextColor(TvStyle.text)
         includeFontPadding = false
         setPadding(dp(6), dp(2), dp(6), dp(4))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -69,7 +69,7 @@ internal class ContinuousCatalogView(
             nextFocusUpId = upper.id
         }
     private val status =
-        TextView(context).apply {
+        TvTextView(context).apply {
             textSize = UiType.snap(13f)
             setTextColor(TvStyle.muted)
         }
@@ -217,7 +217,7 @@ internal class ContinuousCatalogView(
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     private fun action(value: String, click: () -> Unit) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             id = View.generateViewId()
             text = value
             textSize = UiType.snap(14f)
@@ -404,7 +404,7 @@ internal class CatalogPosterCard(context: Context) : LinearLayout(context) {
         }
     val poster = FrameLayout(context)
     val title =
-        TextView(context).apply {
+        TvTextView(context).apply {
             textSize = UiType.snap(14f)
             setTextColor(TvStyle.text)
             includeFontPadding = false
@@ -415,7 +415,7 @@ internal class CatalogPosterCard(context: Context) : LinearLayout(context) {
             setPadding((2 * density).toInt(), (4 * density).toInt(), (2 * density).toInt(), 0)
         }
     val badge =
-        TextView(context).apply {
+        TvTextView(context).apply {
             textSize = UiType.snap(12f)
             setTextColor(TvStyle.muted)
             includeFontPadding = false
@@ -480,7 +480,7 @@ internal class CatalogPosterCard(context: Context) : LinearLayout(context) {
 internal class SearchResultCard(context: Context) : LinearLayout(context) {
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val title = TextView(context).apply {
+    private val title = TvTextView(context).apply {
         textSize = UiType.snap(18f)
         setTextColor(TvStyle.text)
         minLines = 2
@@ -488,7 +488,7 @@ internal class SearchResultCard(context: Context) : LinearLayout(context) {
         ellipsize = android.text.TextUtils.TruncateAt.END
         includeFontPadding = false
     }
-    private val badge = TextView(context).apply {
+    private val badge = TvTextView(context).apply {
         textSize = UiType.snap(14f)
         setTextColor(TvStyle.muted)
         maxLines = 1

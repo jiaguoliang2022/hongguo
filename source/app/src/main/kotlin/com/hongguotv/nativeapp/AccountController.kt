@@ -635,7 +635,7 @@ class AccountController(private val activity: Activity, private val play: (Cloud
                 isAllCaps = false
             }
         val hint =
-            TextView(context).apply {
+            TvTextView(context).apply {
                 text = "先获取验证码，再输入短信里的数字"
                 textSize = UiType.snap(13f)
                 setPadding(0, px(8), 0, 0)

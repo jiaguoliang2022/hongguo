@@ -1,6 +1,6 @@
 唐三果 构建说明
 ================
-当前源码版本：4.6.184 / versionCode 50004（GitHub 版本线）
+当前源码版本：4.6.185 / versionCode 50005（GitHub 版本线）
 
 本工程必须使用 JDK 21 构建，JDK 11 / 17 都会在配置阶段失败。
 Android Studio 里如果报 “A problem occurred configuring root project”，先把：
@@ -19,7 +19,7 @@ Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle 
 签名：
 - keystore/clone.jks
 - alias: clone
-- storePassword / keyPassword: 按本地 `keystore.properties` 配置，不写入仓库
+- storePassword / keyPassword: 按本地 keystore.properties 配置，不写入仓库
 - 证书 SHA-256: d83c59917dc2a4866ef815abdbcd927f2555688ed67ee18251623e90cb9ee193
 - 覆盖安装必须使用同一签名，不要换 keystore
 
@@ -32,7 +32,7 @@ Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle 
   ./gradlew :app:assembleDebug           打 debug APK
 
 产物：
-  app/build/platform/outputs/apk/release/
+  app/build/outputs/apk/release/
   （本仓库配置了自定义输出目录时，以实际 build 目录下的 outputs/apk/release 为准）
 
 如果仍失败：

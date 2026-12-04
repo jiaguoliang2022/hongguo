@@ -40,7 +40,7 @@ class TvTools(private val activity: Activity) {
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
     private fun label(value: String, size: Float = 17f) =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(TvStyle.text)

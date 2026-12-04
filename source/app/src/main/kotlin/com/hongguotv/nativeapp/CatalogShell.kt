@@ -98,7 +98,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
         val phoneLabels = mapOf(0 to "发现", 1 to "发现", 3 to "追剧", 4 to "最近观看", 6 to "设置", 7 to "搜索")
         if (!phoneLayout) {
             rail.addView(
-                TextView(context).apply {
+                TvTextView(context).apply {
                     text = "唐三果"
                     textSize = UiType.snap(24f)
                     setTextColor(TvStyle.text)
@@ -112,7 +112,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
         }
         visibleTabs.forEach { index ->
             val label = if (phoneLayout) phoneLabels[index] ?: allLabels.getValue(index) else allLabels.getValue(index)
-            val button = TextView(context).apply {
+            val button = TvTextView(context).apply {
                 id = View.generateViewId()
                 text = label
                 if (index == 9) contentDescription = "手机扫码控制"
@@ -136,7 +136,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                         else -> 6
                     }
                     setPadding(dp(2), dp(5), dp(2), dp(5))
-                    setCompoundDrawablesWithIntrinsicBounds(null, TvGlyph(glyph, dp(20), TvStyle.muted), null, null)
+                    setCompoundDrawablesWithIntrinsicBounds(null, TvGlyph(glyph, dp(24), TvStyle.muted), null, null)
                     compoundDrawablePadding = dp(1)
                 } else {
                     setPadding(dp(18), dp(9), dp(18), dp(9))
@@ -175,11 +175,11 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(12), 0, dp(12), dp(12))
             }
-            rail.background = TvStyle.glass(context, radius = 30)
+            rail.background = TvStyle.glass(context, radius = TvStyle.RADIUS_XL)
             rail.setPadding(dp(6), dp(6), dp(6), dp(6))
             bottom.addView(rail, LayoutParams(0, dp(62), 1f))
             searchButton =
-                SearchGlyphButton(context, TvGlyph(7, dp(23), TvStyle.muted)).apply {
+                SearchGlyphButton(context, TvGlyph(7, dp(24), TvStyle.muted)).apply {
                     id = View.generateViewId()
                     isFocusable = true
                     isClickable = true
@@ -216,7 +216,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
     }
 
     private fun paintNavigation(button: TextView) {
-        // 手机底栏：选中项为浅色胶囊 + 深色文字（对齐官方），电视画焦点框。
+        // 手机底栏：选中项 accent 胶囊 + 白字，电视画 1dp 焦点框。
         if (phoneLayout) {
             val selected = button.isSelected
             val search = this::searchButton.isInitialized && button === searchButton
@@ -224,40 +224,35 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                 if (selected)
                     TvStyle.shape(
                         context,
-                        Color.argb(255, 54, 56, 63),
-                        Color.argb(48, 255, 255, 255),
-                        if (search) 31 else 26,
+                        TvStyle.selection,
+                        TvStyle.selection,
+                        TvStyle.RADIUS_FULL,
                     )
-                else if (search) TvStyle.glass(context, radius = 31)
-                else TvStyle.shape(context, Color.TRANSPARENT, radius = 26)
-            val ink = if (selected) TvStyle.text else TvStyle.muted
+                else if (search) TvStyle.glass(context, radius = TvStyle.RADIUS_FULL)
+                else TvStyle.shape(context, Color.TRANSPARENT, radius = TvStyle.RADIUS_FULL)
+            val ink = if (selected) TvStyle.onAccent else TvStyle.muted
             button.setTextColor(ink)
-            button.typeface = if (selected) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+            button.typeface = if (selected) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD) else TvType.regular
             if (button is SearchGlyphButton) button.setGlyphInk(ink)
             else (button.compoundDrawables[0] as? TvGlyph)?.let { it.ink = ink; it.invalidateSelf() }
             return
         }
         val focused = button.hasFocus()
         val selected = button.isSelected
-        val ink = if (focused || selected) TvStyle.background else TvStyle.text
+        val ink = if (selected) TvStyle.accent else TvStyle.text
         button.background =
             TvStyle.shape(
                 context,
-                when {
-                    focused -> TvStyle.text
-                    selected -> if (TvStyle.isLight) Color.argb(228, 255, 255, 255) else TvStyle.raised
-                    else -> Color.TRANSPARENT
-                },
-                border =
-                    if (selected && !focused)
-                        if (TvStyle.isLight) Color.argb(40, 30, 26, 22) else Color.argb(48, 255, 255, 255)
-                    else Color.TRANSPARENT,
-                radius = 22,
+                if (focused || selected) TvStyle.raised else Color.TRANSPARENT,
+                border = if (focused) TvStyle.text else TvStyle.outline,
+                radius = TvStyle.RADIUS_FULL,
             )
+        button.scaleX = if (focused) 1.05f else 1f
+        button.scaleY = if (focused) 1.05f else 1f
         button.setTextColor(ink)
         button.typeface =
-            if (selected || focused) android.graphics.Typeface.DEFAULT_BOLD
-            else android.graphics.Typeface.DEFAULT
+            if (selected || focused) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            else TvType.regular
         (button.compoundDrawables[0] as? TvGlyph)?.let {
             it.ink = ink
             it.invalidateSelf()
@@ -369,7 +364,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
 private class SearchGlyphButton(
     context: Context,
     private val glyph: TvGlyph,
-) : TextView(context) {
+) : TvTextView(context) {
     init {
         text = ""
         gravity = android.view.Gravity.CENTER

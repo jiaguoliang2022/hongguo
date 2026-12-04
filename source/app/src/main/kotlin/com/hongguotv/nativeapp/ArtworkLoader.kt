@@ -130,6 +130,7 @@ class ArtworkLoader(context: Context) {
             return
         }
         if (previous != null) unbind(previous)
+        view.alpha = 1f
         view.setImageDrawable(null)
         if (url.isBlank()) return
         previews[url]?.get()?.takeIf { !it.isRecycled }?.let { view.setImageBitmap(it) }
@@ -188,7 +189,7 @@ class ArtworkLoader(context: Context) {
         }
         if (binding.applied == key || binding.failed == key) return
         cache.get(key)?.let { bitmap ->
-            view.setImageBitmap(bitmap)
+            applyBitmap(view, bitmap)
             binding.applied = key
             rememberPreview(binding.url, bitmap)
             return
@@ -362,7 +363,7 @@ class ArtworkLoader(context: Context) {
                                 view != null && bindings[view] === binding && binding.key == job.key
                             ) {
                                 if (bitmap != null) {
-                                    view.setImageBitmap(bitmap)
+                                    applyBitmap(view, bitmap)
                                     binding.applied = job.key
                                     rememberPreview(binding.url, bitmap)
                                 } else binding.failed = job.key
@@ -479,4 +480,12 @@ class ArtworkLoader(context: Context) {
         }
         return result
     }
+    /** 占位由父容器 surface 承担，图片按 240ms 线性渐显。 */
+    private fun applyBitmap(view: ImageView, bitmap: Bitmap) {
+        view.alpha = 0f
+        view.setImageBitmap(bitmap)
+        view.animate().cancel()
+        view.animate().alpha(1f).setDuration(240L).setInterpolator(android.view.animation.LinearInterpolator()).start()
+    }
+
 }

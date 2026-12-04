@@ -220,8 +220,8 @@ internal class DeviceConsole(
             gravity = Gravity.CENTER
             isClickable = true
             background =
-                if (tab == index) TvStyle.shape(activity, TvStyle.accent, radius = 22)
-                else TvStyle.shape(activity, Color.TRANSPARENT, radius = 22)
+                if (tab == index) TvStyle.shape(activity, TvStyle.accent, radius = TvStyle.RADIUS_FULL)
+                else TvStyle.shape(activity, Color.TRANSPARENT, radius = TvStyle.RADIUS_FULL)
             setPadding(dp(20), 0, dp(20), 0)
             setOnClickListener {
                 if (tab != index) {
@@ -285,7 +285,7 @@ internal class DeviceConsole(
             val episode = connection.optInt("episode")
             val episodes = connection.optInt("episodes")
             card.addView(text(if (title.isNotBlank()) title else "电视已连接", 18f, TvStyle.text).apply {
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -299,7 +299,7 @@ internal class DeviceConsole(
         } else {
             card.addView(text("等待设备连接", 20f, TvStyle.accent).apply {
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
             })
             card.addView(text(if (discovering) "正在同一局域网搜索电视…" else "电视端打开唐三果后自动发现", 12.5f, TvStyle.muted).apply {
                 gravity = Gravity.CENTER
@@ -387,7 +387,7 @@ internal class DeviceConsole(
         identity.addView(text("▣", 20f, TvStyle.muted), LinearLayout.LayoutParams(dp(36), -2))
         val nameColumn = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "本机"
-        nameColumn.addView(text(model, 15f, TvStyle.text).apply { setTypeface(null, Typeface.BOLD) })
+        nameColumn.addView(text(model, 15f, TvStyle.text).apply { typeface = TvType.strong })
         nameColumn.addView(text("本机用户 · 管理员", 11.5f, TvStyle.muted).apply { setPadding(0, dp(2), 0, 0) })
         identity.addView(nameColumn, LinearLayout.LayoutParams(0, -2, 1f))
         deviceCard.addView(identity, LinearLayout.LayoutParams(-1, -2))
@@ -400,7 +400,7 @@ internal class DeviceConsole(
                 autoEnabled -> "正在查找同一局域网的电视…"
                 else -> "设备互联已关闭"
             }
-        connectCard.addView(text(connectTitle, 17f, TvStyle.text).apply { setTypeface(null, Typeface.BOLD) })
+        connectCard.addView(text(connectTitle, 17f, TvStyle.text).apply { typeface = TvType.strong })
         connectCard.addView(text(
             if (connected) "电视端保持运行时会维持连接；手机回到前台会自动恢复。"
             else "回到前台后自动连接；只发现一台设备时自动连，多台时由你选择。",
@@ -884,7 +884,7 @@ internal class DeviceConsole(
             background = TvStyle.shape(activity, TvStyle.raised, radius = 12)
             alpha = if (enabled) 1f else .5f
             isClickable = enabled
-            addView(text(title, 15f, TvStyle.text).apply { setTypeface(null, Typeface.BOLD) })
+            addView(text(title, 15f, TvStyle.text).apply { typeface = TvType.strong })
             addView(text(subtitle, 11.5f, TvStyle.muted).apply { setPadding(0, dp(2), 0, 0) })
             if (enabled) setOnClickListener {
                 when (action) {
@@ -917,7 +917,7 @@ internal class DeviceConsole(
             contentDescription = description
             isClickable = status != null
             alpha = if (status != null) 1f else .45f
-            background = TvStyle.shape(activity, TvStyle.surface, radius = 22)
+            background = TvStyle.shape(activity, TvStyle.surface, radius = TvStyle.RADIUS_FULL)
             setOnClickListener { command(action) }
         }.also { button ->
             (button.parent as? ViewGroup)?.let { }
@@ -943,7 +943,7 @@ internal class DeviceConsole(
 
     private fun sectionTitle(parent: LinearLayout, title: String) {
         parent.addView(text(title, 16f, TvStyle.text).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(0, dp(16), 0, dp(6))
         })
     }
@@ -961,7 +961,7 @@ internal class DeviceConsole(
         View(activity).also { it.layoutParams = LinearLayout.LayoutParams(width, height, weight) }
 
     private fun text(value: String, size: Float, color: Int): TextView =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(color)

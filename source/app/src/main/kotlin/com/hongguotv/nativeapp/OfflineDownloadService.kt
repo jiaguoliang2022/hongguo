@@ -76,7 +76,7 @@ class OfflineDownloadService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         builder
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(if (active != null) "正在下载 · ${active.label}" else "离线下载")
             .setContentText(
                 when {

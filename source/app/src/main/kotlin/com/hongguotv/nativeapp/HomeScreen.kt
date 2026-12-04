@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 /** Fixed text slots keep D-pad movement from resizing the content below the preview. */
 class SeriesPreview(context: Context) : LinearLayout(context) {
     private fun label(size: Float, color: Int) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             textSize = UiType.snap(size)
             setTextColor(color)
             includeFontPadding = false
@@ -131,7 +131,7 @@ class HomeScreen(
     private fun shape(focus: Boolean) = TvStyle.card(context, focus)
 
     private fun label(value: String, size: Float, color: Int = TvStyle.text) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(color)
@@ -301,7 +301,7 @@ class HomeScreen(
                     LayoutParams(dp(3), dp(14)).apply { rightMargin = dp(8) },
                 )
                 heading.addView(
-                    label(shelf.title, 16f).apply { setTypeface(null, Typeface.BOLD) },
+                    label(shelf.title, 16f).apply { typeface = TvType.strong },
                     LayoutParams(0, -2, 1f),
                 )
                 heading.addView(label("上下浏览  ·  左右选剧", 10f, TvStyle.muted))

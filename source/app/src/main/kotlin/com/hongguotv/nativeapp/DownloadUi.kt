@@ -48,7 +48,7 @@ internal fun accentAlpha(alpha: Int): Int =
 internal fun Context.downloadDp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
 internal fun Context.downloadText(value: String, size: Float, color: Int = TvStyle.text): TextView =
-    TextView(this).apply {
+    TvTextView(this).apply {
         text = value
         textSize = UiType.snap(size)
         setTextColor(color)
@@ -80,6 +80,14 @@ internal fun Activity.downloadRoot(): FrameLayout {
     return root
 }
 
+/** 系统深/浅色切换时，下载相关 Activity 也跟随重建，避免留下旧主题控件。 */
+internal fun Activity.downloadThemeChanged(): Boolean {
+    if (!TvStyle.followsSystem) return false
+    val before = TvStyle.current.id
+    TvStyle.load(this)
+    return before != TvStyle.current.id
+}
+
 internal fun Activity.downloadHeader(title: String, onBack: () -> Unit): LinearLayout {
     val bar = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -88,7 +96,7 @@ internal fun Activity.downloadHeader(title: String, onBack: () -> Unit): LinearL
     }
     val back = downloadText("‹", 25f).apply {
         gravity = Gravity.CENTER
-        background = downloadCircle(Color.argb(28, 255, 255, 255), TvStyle.outline)
+        background = TvStyle.glass(this@downloadHeader, radius = TvStyle.RADIUS_FULL)
         isClickable = true
         isFocusable = true
         contentDescription = "返回"
@@ -96,7 +104,7 @@ internal fun Activity.downloadHeader(title: String, onBack: () -> Unit): LinearL
     }
     bar.addView(back, LinearLayout.LayoutParams(downloadDp(44), downloadDp(44)))
     val label = downloadText(title, 22f).apply {
-        setTypeface(null, Typeface.BOLD)
+        typeface = TvType.strong
         setPadding(downloadDp(12), 0, 0, 0)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -110,6 +118,11 @@ internal fun Context.downloadDivider(): View = View(this).apply { setBackgroundC
 internal class DownloadSettingsActivity : Activity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(UiScale.wrap(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (downloadThemeChanged()) recreate()
     }
 
     override fun onCreate(state: Bundle?) {
@@ -157,7 +170,7 @@ internal class DownloadSettingsActivity : Activity() {
                 .apply { setPadding(downloadDp(4), downloadDp(14), downloadDp(4), downloadDp(8)) }
         )
         body.addView(downloadText("存储", 17f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(downloadDp(4), downloadDp(16), 0, downloadDp(4))
         })
         body.addView(
@@ -170,7 +183,7 @@ internal class DownloadSettingsActivity : Activity() {
         )
         val open = downloadText("打开下载合集 ›", 15f, downloadAccent).apply {
             gravity = Gravity.CENTER
-            background = downloadRound(Color.argb(22, 255, 255, 255), 12, TvStyle.outline)
+            background = downloadRound(TvStyle.tint(22), 12, TvStyle.outline)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -201,7 +214,7 @@ internal class DownloadSettingsActivity : Activity() {
             background = TvStyle.shape(this@DownloadSettingsActivity, TvStyle.surface, TvStyle.outline, 14)
         }
         card.addView(downloadText(title, 17f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(downloadDp(6), downloadDp(8), 0, downloadDp(6))
         })
         fill(card)
@@ -229,6 +242,11 @@ internal class DownloadSettingsActivity : Activity() {
 internal class DownloadPickerActivity : Activity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(UiScale.wrap(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (downloadThemeChanged()) recreate()
     }
 
     private val repository = ContentRepository(playbackSession = PlaybackDeviceSession.shared)
@@ -277,7 +295,7 @@ internal class DownloadPickerActivity : Activity() {
         }
         val back = downloadText("‹", 25f).apply {
             gravity = Gravity.CENTER
-            background = downloadCircle(Color.argb(24, 255, 255, 255), TvStyle.outline)
+            background = downloadCircle(TvStyle.tint(24), TvStyle.outline)
             isClickable = true
             isFocusable = true
             contentDescription = "返回"
@@ -285,7 +303,7 @@ internal class DownloadPickerActivity : Activity() {
         }
         header.addView(back, LinearLayout.LayoutParams(downloadDp(44), downloadDp(44)))
         header.addView(downloadText("下载选集", 22f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(downloadDp(12), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, downloadDp(44), 1f))
         selectAllChip = actionChip("全选") {
@@ -297,7 +315,7 @@ internal class DownloadPickerActivity : Activity() {
         body.addView(header)
 
         titleView = downloadText("", 24f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(downloadDp(18), downloadDp(6), downloadDp(18), downloadDp(2))
         }
         body.addView(titleView)
@@ -315,12 +333,12 @@ internal class DownloadPickerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(downloadDp(18), downloadDp(9), downloadDp(18), downloadDp(9))
-            background = TvStyle.shape(this@DownloadPickerActivity, Color.argb(20, 255, 255, 255), TvStyle.outline, 12)
+            background = TvStyle.shape(this@DownloadPickerActivity, TvStyle.tint(20), TvStyle.outline, 12)
             minimumHeight = downloadDp(44)
             isClickable = true
             isFocusable = true
             setOnClickListener { showQuality() }
-            setOnFocusChangeListener { _, focused -> background = TvStyle.shape(this@DownloadPickerActivity, if (focused) TvStyle.raised else Color.argb(20, 255, 255, 255), TvStyle.outline, 12) }
+            setOnFocusChangeListener { _, focused -> background = TvStyle.shape(this@DownloadPickerActivity, if (focused) TvStyle.raised else TvStyle.tint(20), TvStyle.outline, 12) }
         }
         qualityRow.addView(downloadText("画质", 14f), LinearLayout.LayoutParams(0, -2, 1f))
         qualityView = downloadText("", 14f, downloadAccent).apply { text = OfflineDownloads.qualityLabel(quality) + "  ▾" }
@@ -333,7 +351,7 @@ internal class DownloadPickerActivity : Activity() {
         body.addView(downloadText("保存源站原始视频；指定画质不可用时使用可用版本。下载时请保持应用运行。", 12.5f, TvStyle.muted)
             .apply { setPadding(downloadDp(18), downloadDp(10), downloadDp(18), downloadDp(10)) })
         episodeHeading = downloadText("", 16f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setPadding(downloadDp(18), downloadDp(2), downloadDp(18), downloadDp(6))
         }
         body.addView(episodeHeading)
@@ -345,7 +363,7 @@ internal class DownloadPickerActivity : Activity() {
 
         bottom = downloadText("", 16f).apply {
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setTextColor(Color.WHITE)
             background = downloadRound(downloadAccent, 28)
             isClickable = true
@@ -443,12 +461,12 @@ internal class DownloadPickerActivity : Activity() {
             }
             val number = downloadText("${index + 1}", 15f, TvStyle.text).apply {
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
             }
             cell.addView(number, FrameLayout.LayoutParams(-1, -1))
             val check = downloadText("✓", 11f, Color.rgb(70, 200, 130)).apply {
                 gravity = Gravity.TOP or Gravity.END
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 setPadding(0, downloadDp(2), downloadDp(5), 0)
                 visibility = View.GONE
             }
@@ -474,7 +492,7 @@ internal class DownloadPickerActivity : Activity() {
             on && focused -> downloadRound(accentAlpha(46), 9, TvStyle.text)
             on -> downloadRound(accentAlpha(38), 9, downloadAccent)
             focused -> downloadRound(TvStyle.raised, 9, TvStyle.text)
-            else -> downloadRound(Color.argb(18, 255, 255, 255), 9, TvStyle.outline)
+            else -> downloadRound(TvStyle.tint(18), 9, TvStyle.outline)
         }
         number.setTextColor(if (on) Color.WHITE else TvStyle.text)
         check.visibility = if (on) View.VISIBLE else View.GONE
@@ -606,6 +624,11 @@ internal class DownloadPickerActivity : Activity() {
 internal class DownloadManagerActivity : Activity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(UiScale.wrap(newBase))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (downloadThemeChanged()) recreate()
     }
 
     companion object {
@@ -753,7 +776,7 @@ internal class DownloadManagerActivity : Activity() {
                 setTextColor(TvStyle.text)
                 setHintTextColor(TvStyle.muted)
                 setPadding(downloadDp(14), 0, downloadDp(14), 0)
-                background = downloadRound(Color.argb(18, 255, 255, 255), 24, TvStyle.outline)
+                background = downloadRound(TvStyle.tint(18), 24, TvStyle.outline)
             }
             column.addView(search, LinearLayout.LayoutParams(-1, downloadDp(44)).apply {
                 leftMargin = downloadDp(14)
@@ -785,7 +808,7 @@ internal class DownloadManagerActivity : Activity() {
         batchBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(downloadDp(14), downloadDp(8), downloadDp(14), downloadDp(10))
-            background = TvStyle.shape(this@DownloadManagerActivity, Color.argb(238, 18, 18, 20), TvStyle.outline, 16)
+            background = TvStyle.glass(this@DownloadManagerActivity, strong = true, radius = 16)
             visibility = View.GONE
         }
         val batchTop = LinearLayout(this).apply {
@@ -839,7 +862,7 @@ internal class DownloadManagerActivity : Activity() {
             setPadding(downloadDp(14), downloadDp(14), downloadDp(14), downloadDp(12))
             background = TvStyle.shape(this@DownloadManagerActivity, TvStyle.surface, TvStyle.outline, 14)
         }
-        summaryTitle = downloadText("", 18f).apply { setTypeface(null, Typeface.BOLD) }
+        summaryTitle = downloadText("", 18f).apply { typeface = TvType.strong }
         summary.addView(summaryTitle)
         summaryMeta = downloadText("", 13f, TvStyle.muted).apply { setPadding(0, downloadDp(4), 0, downloadDp(4)) }
         summary.addView(summaryMeta)
@@ -897,7 +920,7 @@ internal class DownloadManagerActivity : Activity() {
     private fun circleAction(glyph: String, action: () -> Unit): TextView =
         downloadText(glyph, 17f).apply {
             gravity = Gravity.CENTER
-            background = downloadCircle(Color.argb(22, 255, 255, 255), TvStyle.outline)
+            background = downloadCircle(TvStyle.tint(22), TvStyle.outline)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -909,7 +932,7 @@ internal class DownloadManagerActivity : Activity() {
             gravity = Gravity.CENTER
             minHeight = downloadDp(44)
             setPadding(downloadDp(9), 0, downloadDp(9), 0)
-            background = downloadRound(Color.argb(18, 255, 255, 255), 14, TvStyle.outline)
+            background = downloadRound(TvStyle.tint(18), 14, TvStyle.outline)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -917,7 +940,7 @@ internal class DownloadManagerActivity : Activity() {
 
     private fun renderTabs() {
         tabs.forEachIndexed { index, tab ->
-            tab.background = if (filter == index) downloadRound(downloadAccent, 20) else downloadRound(Color.argb(16, 255, 255, 255), 20, TvStyle.outline)
+            tab.background = if (filter == index) downloadRound(downloadAccent, 20) else downloadRound(TvStyle.tint(16), 20, TvStyle.outline)
             tab.setTextColor(if (filter == index) Color.WHITE else TvStyle.text)
         }
     }
@@ -977,8 +1000,8 @@ internal class DownloadManagerActivity : Activity() {
     private fun batchAction(parent: LinearLayout, label: String, color: Int, action: () -> Unit) {
         val button = downloadText(label, 13.5f, color).apply {
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
-            background = downloadRound(Color.argb(24, 255, 255, 255), 18, TvStyle.outline)
+            typeface = TvType.strong
+            background = downloadRound(TvStyle.tint(24), 18, TvStyle.outline)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -1018,13 +1041,13 @@ internal class DownloadManagerActivity : Activity() {
     private fun posterTile(group: OfflineDownloads.Group): LinearLayout {
         val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val frame = FrameLayout(this).apply {
-            background = downloadRound(Color.argb(22, 255, 255, 255), 11, TvStyle.outline)
+            background = downloadRound(TvStyle.tint(22), 11, TvStyle.outline)
             isClickable = true
             isFocusable = true
         }
         val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.argb(30, 255, 255, 255))
+            setBackgroundColor(TvStyle.tint(30))
         }
         frame.addView(image, FrameLayout.LayoutParams(-1, -1))
         if (group.cover.isNotBlank()) {
@@ -1042,7 +1065,7 @@ internal class DownloadManagerActivity : Activity() {
         if (group.completed == group.tasks.size) {
             val done = downloadText("✓", 12f, Color.WHITE).apply {
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 background = downloadRound(Color.rgb(52, 199, 123), 18)
             }
             frame.addView(done, FrameLayout.LayoutParams(downloadDp(24), downloadDp(24), Gravity.TOP or Gravity.END).apply {
@@ -1089,7 +1112,7 @@ internal class DownloadManagerActivity : Activity() {
             contentDescription = "剧集文件夹"
         }, LinearLayout.LayoutParams(-2, -2))
         head.addView(downloadText(group.title, 16f).apply {
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1107,7 +1130,7 @@ internal class DownloadManagerActivity : Activity() {
             card.addView(downloadText("▶ 播放已下载", 13.5f, Color.WHITE).apply {
                 contentDescription = "播放已下载"
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 background = downloadRound(Color.rgb(46, 160, 96), 20)
                 isClickable = true
                 isFocusable = true
@@ -1146,7 +1169,7 @@ internal class DownloadManagerActivity : Activity() {
             fun op(label: String, color: Int, run: () -> Unit) {
                 val button = downloadText(label, 13f, color).apply {
                     gravity = Gravity.CENTER
-                    background = downloadRound(Color.argb(18, 255, 255, 255), 16, TvStyle.outline)
+                    background = downloadRound(TvStyle.tint(18), 16, TvStyle.outline)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { run() }
@@ -1217,15 +1240,15 @@ internal class DownloadManagerActivity : Activity() {
         if (selectMode) {
             val mark = downloadText(if (checked) "✓" else "", 13f, Color.WHITE).apply {
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
-                background = if (checked) downloadRound(Color.rgb(52, 199, 123), 14) else downloadRound(Color.argb(18, 255, 255, 255), 14, TvStyle.outline)
+                typeface = TvType.strong
+                background = if (checked) downloadRound(Color.rgb(52, 199, 123), 14) else downloadRound(TvStyle.tint(18), 14, TvStyle.outline)
             }
             row.addView(mark, LinearLayout.LayoutParams(downloadDp(28), downloadDp(28)).apply { rightMargin = downloadDp(8) })
         }
         val badge = downloadText("${task.episodeNumber}", 14f, Color.WHITE).apply {
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
-            background = downloadRound(if (task.state == OfflineDownloads.STATE_COMPLETED) Color.rgb(52, 199, 123) else Color.argb(28, 255, 255, 255), 8)
+            typeface = TvType.strong
+            background = downloadRound(if (task.state == OfflineDownloads.STATE_COMPLETED) Color.rgb(52, 199, 123) else TvStyle.tint(28), 8)
         }
         row.addView(
             badge,
@@ -1268,7 +1291,7 @@ internal class DownloadManagerActivity : Activity() {
             ).apply {
                 gravity = Gravity.CENTER
                 setPadding(downloadDp(10), 0, downloadDp(10), 0)
-                background = downloadRound(if (task.state == OfflineDownloads.STATE_COMPLETED) Color.rgb(46, 160, 96) else Color.argb(20, 255, 255, 255), 18, TvStyle.outline)
+                background = downloadRound(if (task.state == OfflineDownloads.STATE_COMPLETED) Color.rgb(46, 160, 96) else TvStyle.tint(20), 18, TvStyle.outline)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -1290,7 +1313,7 @@ internal class DownloadManagerActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 if (tvMode) {
-                    background = downloadRound(Color.argb(16, 255, 255, 255), 14, TvStyle.outline)
+                    background = downloadRound(TvStyle.tint(16), 14, TvStyle.outline)
                     setPadding(downloadDp(8), 0, downloadDp(8), 0)
                 }
                 setOnClickListener { confirmRemove(task) }

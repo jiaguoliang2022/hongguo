@@ -16,7 +16,7 @@ import kotlin.math.sin
 internal class VoiceWaveTextView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-) : TextView(context, attrs) {
+) : TvTextView(context, attrs) {
     private var talking = false
     private var level = 0f
     private var phase = 0f

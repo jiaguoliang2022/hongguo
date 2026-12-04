@@ -10,8 +10,8 @@ internal object UiScale {
     // 上限 1.3：再大就会把固定高度的大字 Banner、底栏和 6 列卡片挤坏。
     val sizes = listOf("0.9", "1.0", "1.1", "1.2", "1.3")
     // 手机竖屏和 TV 横屏各自独立，互不联动。
-    val phoneColumnOptions = listOf("1 列", "2 列", "3 列")
-    val tvColumnOptions = listOf("4 列", "5 列", "6 列", "8 列")
+    val phoneColumnOptions = listOf("2 列", "3 列")
+    val tvColumnOptions = listOf("6 列")
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -27,26 +27,26 @@ internal object UiScale {
     private fun legacyIndex(context: Context): Int =
         prefs(context).getInt("listColumns", -1)
 
-    /** 手机竖屏：1/2/3 列，默认 3 列。 */
+    /** 手机竖屏：2–3 列，默认 3 列。 */
     fun phoneColumns(context: Context): Int {
         val stored = prefs(context).getInt("phoneColumns", -1)
         val fallback = legacyIndex(context).takeIf { it >= 0 }?.plus(1) ?: 3
-        return (if (stored > 0) stored else fallback).coerceIn(1, 3)
+        return (if (stored > 0) stored else fallback).coerceIn(2, 3)
     }
 
     fun setPhoneColumns(context: Context, value: Int) {
-        prefs(context).edit().putInt("phoneColumns", value.coerceIn(1, 3)).apply()
+        prefs(context).edit().putInt("phoneColumns", value.coerceIn(2, 3)).apply()
     }
 
-    /** TV 横屏：4/5/6/8 列，默认 6 列。 */
+    /** TV 横屏固定 6 列。 */
     fun tvColumns(context: Context): Int {
         val stored = prefs(context).getInt("tvColumns", -1)
         val fallback = legacyIndex(context).takeIf { it >= 0 }?.plus(4) ?: 6
-        return (if (stored > 0) stored else fallback).coerceIn(4, 8)
+        return 6
     }
 
     fun setTvColumns(context: Context, value: Int) {
-        prefs(context).edit().putInt("tvColumns", value.coerceIn(4, 8)).apply()
+        prefs(context).edit().putInt("tvColumns", 6).apply()
     }
 
     fun phoneColumnLabel(context: Context): String = "${phoneColumns(context)} 列"

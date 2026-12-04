@@ -116,7 +116,7 @@ internal class HomeFeedScreen(
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     private val emptyStage =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             text = "正在读取热门作品…"
             textSize = UiType.snap(18f)
             setTextColor(Color.argb(210, 230, 233, 240))
@@ -180,7 +180,7 @@ internal class HomeFeedScreen(
     private fun phoneMode() = resources.configuration.smallestScreenWidthDp < 600
 
     private fun label(value: String, size: Float, color: Int = TvStyle.text) =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(color)
@@ -212,7 +212,7 @@ internal class HomeFeedScreen(
         if (phoneMode()) {
             button.background = null
             button.setTextColor(if (button.isSelected) Color.WHITE else Color.argb(190, 255, 255, 255))
-            button.typeface = Typeface.create(Typeface.DEFAULT, if (button.isSelected) Typeface.BOLD else Typeface.NORMAL)
+            button.typeface = Typeface.create(TvType.regular, if (button.isSelected) Typeface.BOLD else Typeface.NORMAL)
             button.paintFlags =
                 if (button.isSelected) button.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
                 else button.paintFlags and android.graphics.Paint.UNDERLINE_TEXT_FLAG.inv()
@@ -274,7 +274,7 @@ internal class HomeFeedScreen(
         stage.isFocusableInTouchMode = true
         stage.isClickable = true
         stage.contentDescription = "左右换剧，确定暂停或继续，下键进入操作"
-        stage.background = TvStyle.shape(activity, Color.BLACK, radius = 7)
+        stage.background = TvStyle.shape(activity, Color.BLACK, radius = TvStyle.RADIUS_S)
         stage.clipToOutline = true
         stage.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         stage.addView(playback.view, FrameLayout.LayoutParams(-1, -1))
@@ -286,7 +286,7 @@ internal class HomeFeedScreen(
         status.setPadding(dp(8), dp(6), dp(8), dp(6))
         status.background = TvStyle.shape(activity, Color.argb(215, 11, 15, 21))
         content.addView(stage, lp(0, -1).apply { weight = 1f })
-        title.typeface = Typeface.DEFAULT_BOLD
+        title.typeface = TvType.strong
         title.textSize = UiType.snap(22f)
         title.maxLines = 2
         title.ellipsize = TextUtils.TruncateAt.END
@@ -528,7 +528,7 @@ internal class HomeFeedScreen(
         top.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(label("弹", 12f, Color.WHITE).apply {
             gravity = Gravity.CENTER
-            background = TvStyle.shape(activity, Color.argb(38, 0, 0, 0), border = Color.argb(120, 255, 255, 255), radius = 22)
+            background = TvStyle.shape(activity, Color.argb(38, 0, 0, 0), border = Color.argb(120, 255, 255, 255), radius = TvStyle.RADIUS_FULL)
             isClickable = true
             contentDescription = "弹幕开关"
         }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(8) })
@@ -558,10 +558,10 @@ internal class HomeFeedScreen(
         meta.maxLines = 1
         bottom.addView(meta, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         (watchButton.parent as? ViewGroup)?.removeView(watchButton)
-        watchButton.background = TvStyle.shape(activity, Color.argb(242, 245, 242, 238), radius = 26)
+        watchButton.background = TvStyle.shape(activity, Color.argb(242, 245, 242, 238), radius = TvStyle.RADIUS_FULL)
         watchButton.setTextColor(Color.BLACK)
         watchButton.textSize = UiType.snap(15f)
-        watchButton.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        watchButton.typeface = Typeface.create(TvType.regular, Typeface.BOLD)
         watchButton.setOnFocusChangeListener(null)
         bottom.addView(watchButton, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(14) })
         rootFrame.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))

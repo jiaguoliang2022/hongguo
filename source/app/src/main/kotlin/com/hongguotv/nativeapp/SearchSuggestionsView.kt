@@ -99,7 +99,7 @@ internal class SearchSuggestionsView(
         chips.clear()
         values.distinct().take(8).forEachIndexed { index, value ->
             val chip =
-                TextView(context).apply {
+                TvTextView(context).apply {
                     id = View.generateViewId()
                     text = value
                     textSize = UiType.snap(if (grid) 18f else 13f)
@@ -129,7 +129,7 @@ internal class SearchSuggestionsView(
         }
         if (failed)
             line.addView(
-                TextView(context).apply {
+                TvTextView(context).apply {
                     text = "联想暂不可用，可直接按搜索"
                     textSize = UiType.snap(12f)
                     setTextColor(TvStyle.muted)

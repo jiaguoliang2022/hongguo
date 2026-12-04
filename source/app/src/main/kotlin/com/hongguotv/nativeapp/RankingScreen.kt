@@ -55,7 +55,7 @@ internal class RankingScreen(
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun label(value: String, size: Float = 16f, color: Int = TvStyle.text) =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(color)
@@ -88,7 +88,7 @@ internal class RankingScreen(
         if (phone) buildPhone()
         if (!phone) {
         val title = row().apply { setPadding(0, dp(2), 0, dp(4)) }
-        heading.typeface = Typeface.DEFAULT_BOLD
+        heading.typeface = TvType.strong
         title.addView(heading, params(0).apply { weight = 1f })
         title.addView(label("方向键选剧  ·  确定看详情  ·  长按更多", 12f, TvStyle.muted))
         addView(title)
@@ -259,7 +259,7 @@ internal class RankingScreen(
         setBackgroundColor(paper)
         val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(4)) }
         header.addView(phoneCircle("<") { exit() }, params(dp(44), dp(44)))
-        header.addView(label("排行榜", 24f, ink).apply { typeface = Typeface.DEFAULT_BOLD }, params(0, -2).apply { weight = 1f; leftMargin = dp(12) })
+        header.addView(label("排行榜", 24f, ink).apply { typeface = TvType.strong }, params(0, -2).apply { weight = 1f; leftMargin = dp(12) })
         val moreButton = phoneCircle("...") {}
         moreButton.setOnClickListener { showPhoneMenu(moreButton) }
         header.addView(moreButton, params(dp(44), dp(44)))
@@ -322,7 +322,7 @@ internal class RankingScreen(
             val selected = state.board == board
             tab.isSelected = selected
             tab.setTextColor(if (selected) Color.WHITE else ink)
-            tab.background = TvStyle.shape(activity, if (selected) Color.rgb(24, 22, 20) else Color.WHITE, hairline, 19)
+            tab.background = TvStyle.shape(activity, if (selected) TvStyle.selection else Color.WHITE, hairline, 19)
             tab.text = phoneBoardName(board) + if (state.isRefreshing(board)) " …" else ""
         }
     }
@@ -368,7 +368,7 @@ internal class RankingScreen(
         line.addView(
             label("$rank", 21f, rankColor).apply {
                 gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = TvType.strong
             },
             params(dp(38), -1),
         )
@@ -387,7 +387,7 @@ internal class RankingScreen(
         }
         info.addView(
             label(item.title, 16f, ink).apply {
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = TvType.strong
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
             },

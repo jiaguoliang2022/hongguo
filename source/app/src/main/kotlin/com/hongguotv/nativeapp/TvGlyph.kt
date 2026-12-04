@@ -115,6 +115,11 @@ internal class TvGlyph(private val kind: Int, private val size: Int, var ink: In
                 c.drawArc(8f,5f,16f,15f,180f,180f,false,pen)
                 line(12f,13f,12f,16f)
             }
+            30 -> { line(15f,4f,7f,12f,15f,20f) }
+            31 -> {
+                c.drawArc(4f,4f,20f,20f,40f,285f,false,pen)
+                line(4.5f,4f,4.5f,9.5f); line(4.5f,4.5f,10f,4.5f)
+            }
             else -> { c.drawCircle(12f,12f,7f,pen); c.drawCircle(12f,12f,2.5f,pen); for(i in 0..7) { c.save(); c.rotate(i*45f,12f,12f); line(12f,2f,12f,5f); c.restore() } }
         }
         c.restore()

@@ -51,7 +51,7 @@ internal class PlaybackDownloadPane(
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(
-            downloadText("下载选集", 17f).apply { setTypeface(null, Typeface.BOLD) },
+            downloadText("下载选集", 17f).apply { typeface = TvType.strong },
             LinearLayout.LayoutParams(0, -2, 1f)
         )
         selectedLabel = downloadText("", 13f, downloadAccent).apply {
@@ -109,7 +109,7 @@ internal class PlaybackDownloadPane(
         playButton = downloadText("▶ 播放已下载", 13f, Color.WHITE).apply {
             contentDescription = "播放已下载"
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             background = downloadRound(Color.rgb(46, 160, 96), 18)
             isClickable = true
             isFocusable = true
@@ -121,7 +121,7 @@ internal class PlaybackDownloadPane(
 
         action = downloadText("", 15f).apply {
             gravity = Gravity.CENTER
-            setTypeface(null, Typeface.BOLD)
+            typeface = TvType.strong
             setTextColor(Color.WHITE)
             background = downloadRound(downloadAccent, 24)
             isClickable = true
@@ -202,12 +202,12 @@ internal class PlaybackDownloadPane(
             }
             val number = downloadText("${index + 1}", 14f, Color.WHITE).apply {
                 gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
             }
             cell.addView(number, FrameLayout.LayoutParams(-1, -1))
             val check = downloadText("✓", 9.5f, Color.WHITE).apply {
                 gravity = Gravity.TOP or Gravity.END
-                setTypeface(null, Typeface.BOLD)
+                typeface = TvType.strong
                 setPadding(0, downloadDp(1), downloadDp(3), 0)
                 visibility = View.GONE
             }

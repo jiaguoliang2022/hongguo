@@ -147,16 +147,18 @@ class AppUpdater(
                 setPadding((24 * dp).toInt(), (12 * dp).toInt(), (24 * dp).toInt(), 0)
             }
         statusView =
-            TextView(activity).apply {
+            TvTextView(activity).apply {
                 text = status
-                textSize = 17f
+                textSize = UiType.LABEL
+                includeFontPadding = false
                 setPadding(0, 0, 0, (8 * dp).toInt())
             }
         body.addView(statusView)
         body.addView(
-            TextView(activity).apply {
+            TvTextView(activity).apply {
                 text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器；一路失败自动换下一路。下载支持断点续传。发现新版后只弹提示，点“立即更新”后才开始下载。"
-                textSize = 13f
+                textSize = UiType.BODY
+                includeFontPadding = false
                 setPadding(0, 0, 0, (10 * dp).toInt())
             }
         )
@@ -170,9 +172,10 @@ class AppUpdater(
             }
         )
         body.addView(
-            TextView(activity).apply {
+            TvTextView(activity).apply {
                 text = "播放中不会弹更新提示；回到首页或设置页后再提示。收藏与观看记录保留。"
-                textSize = 13f
+                textSize = UiType.BODY
+                includeFontPadding = false
                 setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
             }
         )

@@ -220,21 +220,21 @@ class PlaybackKeepAliveService : Service() {
             .setOngoing(playing)
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous,
+                    R.drawable.ic_media_previous,
                     "上一集",
                     action(ACTION_PREV, 1),
                 ).build(),
             )
             .addAction(
                 Notification.Action.Builder(
-                    if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (playing) R.drawable.ic_media_pause else R.drawable.ic_media_play,
                     if (playing) "暂停" else "播放",
                     action(ACTION_TOGGLE, 2),
                 ).build(),
             )
             .addAction(
                 Notification.Action.Builder(
-                    android.R.drawable.ic_media_next,
+                    R.drawable.ic_media_next,
                     "下一集",
                     action(ACTION_NEXT, 3),
                 ).build(),

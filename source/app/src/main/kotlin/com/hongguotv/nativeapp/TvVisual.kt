@@ -37,7 +37,7 @@ internal object TvVisual {
 }
 
 /** Keeps the complete label as accessible text; draws label and current value separately. */
-internal class SettingsValueView(context: Context) : TextView(context) {
+internal class SettingsValueView(context: Context) : TvTextView(context) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
     init { setSingleLine(true) }
     override fun onDraw(canvas: Canvas) {

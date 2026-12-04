@@ -29,7 +29,7 @@ internal class DiscoveryScreen(
             addView(groups)
         }
     private val summary =
-        TextView(context).apply {
+        TvTextView(context).apply {
             textSize = UiType.snap(12f)
             setTextColor(TvStyle.muted)
             maxLines = 1
@@ -67,9 +67,9 @@ internal class DiscoveryScreen(
         if (phone) setPadding(dp(16), 0, dp(16), 0)
         val bar = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         val header = LinearLayout(context).apply { orientation = VERTICAL }
-        header.addView(TextView(context).apply {
+        header.addView(TvTextView(context).apply {
             text = "找剧"; textSize = UiType.snap(if (phone) 22f else 28f); setTextColor(TvStyle.text)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = TvType.strong
             setPadding(0, 0, 0, dp(8))
         })
         if (phone) {
@@ -197,10 +197,10 @@ internal class DiscoveryScreen(
     }
 
     private fun button(label: String, chosen: () -> Boolean = { false }, action: () -> Unit) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             id = View.generateViewId()
             text = label
-            textSize = UiType.META
+            textSize = UiType.CAPTION
             includeFontPadding = false
             maxLines = 1
             isFocusable = !context.touchUi()
@@ -252,7 +252,7 @@ internal class DiscoveryScreen(
             val row = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
             if (group.type != "genre")
                 row.addView(
-                    TextView(context).apply {
+                    TvTextView(context).apply {
                         text = group.label
                         textSize = UiType.snap(12f)
                         setTextColor(TvStyle.muted)
@@ -402,7 +402,7 @@ internal class DiscoveryScreen(
             setPadding(dp(20), dp(18), dp(20), dp(18))
             background = TvVisual.panel(context, modal = true)
         }
-        panel.addView(TextView(context).apply {
+        panel.addView(TvTextView(context).apply {
             text = "${group.label} · 全部选项"
             textSize = UiType.snap(20f)
             setTextColor(TvStyle.text)

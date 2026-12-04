@@ -35,7 +35,7 @@ internal class HomeSpotlight(
             orientation = VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        fun label(value: String, size: Float, color: Int, lines: Int = 1) = TextView(context).apply {
+        fun label(value: String, size: Float, color: Int, lines: Int = 1) = TvTextView(context).apply {
             text = value
             textSize = UiType.snap(size)
             setTextColor(color)

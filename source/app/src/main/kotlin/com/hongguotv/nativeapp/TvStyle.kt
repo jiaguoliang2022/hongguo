@@ -17,41 +17,39 @@ object TvStyle {
         colors.map { Color.parseColor(it) }.let {
             Palette(id, label, it[0], it[1], it[2], it[3], it[4], it[5], it[6])
         }
+    // 只保留两套：纯黑夜 + 米黄日间。其余配色全部删除，避免维护多套对比度。
     val themes = listOf(
-        palette("dark", "经典黑", "#090A0D", "#15161A", "#212228", "#FF5A44", "#F7F7FA", "#9698A2", "#2B2D34"),
-        palette("light", "纯净白", "#F3F5F8", "#FFFFFF", "#E1E7F0", "#B83226", "#172033", "#526078", "#BCC6D5"),
-        palette("sand", "暖米色", "#F4EFE5", "#FFFBF2", "#E8DDC9", "#984020", "#332A20", "#6D604E", "#C7B89D"),
-        palette("forest", "森林绿", "#101E1A", "#192D26", "#2A4539", "#88D5A7", "#EFF8F1", "#AAC1B2", "#4B6858"),
-        palette("ocean", "深海蓝", "#101B2D", "#192B43", "#2A405E", "#87C7FF", "#F0F6FF", "#ADBDD3", "#49617F"),
-        palette("graphite", "石墨灰", "#141416", "#1F2023", "#2D2F33", "#FF6B4A", "#F4F4F5", "#A6A7AB", "#3A3C41"),
-        palette("midnight", "午夜紫", "#151020", "#211A33", "#2E2547", "#B78CFF", "#F3EEFF", "#B0A3C8", "#443A61"),
-        palette("pine", "松林绿", "#0F1B16", "#18291F", "#253D2E", "#7BD8A4", "#EEF9F2", "#A8C4B3", "#365944"),
-        palette("brown", "暖棕夜", "#1B1410", "#2A2019", "#3A2B21", "#E8A06A", "#FFF3EA", "#C2A894", "#5A4232"),
-        palette("wine", "酒红夜", "#1C1013", "#2A181D", "#3A222A", "#FF7A8A", "#FFF0F2", "#C8A2AA", "#5C3038"),
-        palette("darkGold", "暗金岩", "#18150F", "#272117", "#382F20", "#E8B860", "#FFF7E8", "#C6B18A", "#5A4830"),
-        palette("deepTeal", "深海青", "#0E1A1D", "#172A2E", "#233D42", "#6FD8D0", "#ECFFFD", "#A7C6C4", "#2F555A"),
-        palette("steelBlue", "钢蓝夜", "#101722", "#1A2638", "#26364E", "#7FB4FF", "#EEF4FF", "#A8B8D0", "#3C5370"),
-        palette("inkPurple", "墨紫夜", "#17121F", "#241B30", "#332545", "#C79BFF", "#F7F0FF", "#B4A5C8", "#493A5E"),
-        palette("hazeBlue", "雾霾蓝", "#E8EEF4", "#F5F9FC", "#D9E2EC", "#3E6E9C", "#1B2A3A", "#5E7185", "#C2D0DE"),
-        palette("cream", "奶油米", "#F7F1E3", "#FFFDF8", "#EDE2CC", "#B46A2A", "#33291D", "#6D604E", "#D5C4A6"),
-        palette("mint", "薄荷浅", "#EAF6F1", "#F8FFFC", "#D7EDE4", "#2E8B6E", "#173A30", "#527A6C", "#BBDACE"),
-        palette("sakura", "樱粉浅", "#F9EEF1", "#FFF8FA", "#EED7DE", "#C05676", "#3A2028", "#7D5A64", "#E2C3CC"),
-        palette("lavender", "薰衣浅", "#F1EEF8", "#FAF8FF", "#E2DBF2", "#7556B8", "#2A203D", "#65587D", "#D0C5E5"),
-        palette("sky", "天青浅", "#EAF3F7", "#F8FCFE", "#D6E7F0", "#34789A", "#18313D", "#557384", "#BFD9E5"),
-        palette("oatmeal", "燕麦灰", "#EFECE6", "#FAF8F4", "#DED8CD", "#8A6A43", "#2D271F", "#6D665A", "#CFC6B5"),
-        palette("lemon", "浅柠檬", "#F7F5D9", "#FFFEF2", "#EDE9C2", "#9A8A1F", "#33301A", "#6F6B4A", "#DDD7A8"),
-        palette("coral", "浅珊瑚", "#FBEEE8", "#FFF9F6", "#F3D8CC", "#D85A3A", "#3A211A", "#7A5C52", "#E8C3B5"),
-        palette("sage", "浅灰绿", "#EEF2EC", "#FAFCF8", "#DCE5D7", "#5C7A52", "#263026", "#657361", "#C9D5C4"),
+        palette("night", "纯黑", "#000000", "#181818", "#242424", "#FF7761", "#FFFFFF", "#B4B5BE", "#1AFFFFFF"),
+        palette("cream", "米黄", "#F5EFE2", "#FFFDF8", "#EADFCA", "#A94D2C", "#2B2118", "#6D5F4E", "#22000000"),
     )
+    private const val PREF = "appearance"
+    private const val MODE_KEY = "themeMode"
+    private const val MODE_AUTO = "auto"
     var current: Palette = themes.first()
         private set
+    var followsSystem: Boolean = true
+        private set
+    private fun systemLight(context: Context): Boolean =
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_NO
     fun load(context: Context) {
-        val id = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("theme", "dark")
-        current = themes.firstOrNull { it.id == id } ?: themes.first()
+        val mode = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(MODE_KEY, MODE_AUTO).orEmpty()
+        followsSystem = mode == MODE_AUTO || mode.isBlank()
+        current = when (mode) {
+            "night" -> themes[0]
+            "cream" -> themes[1]
+            else -> if (systemLight(context)) themes[1] else themes[0]
+        }
     }
     fun select(context: Context, palette: Palette) {
         current = palette
-        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("theme", palette.id).apply()
+        followsSystem = false
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(MODE_KEY, palette.id).apply()
+    }
+    fun followSystem(context: Context) {
+        followsSystem = true
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(MODE_KEY, MODE_AUTO).apply()
+        load(context)
     }
     val background get() = current.background
     val surface get() = current.surface
@@ -60,40 +58,69 @@ object TvStyle {
     val text get() = current.text
     val muted get() = current.muted
     val outline get() = current.outline
+    /** 按压态：主色压暗约 8%，不新增色值。 */
+    val accentPressed: Int
+        get() = Color.rgb(
+            (Color.red(accent) * .92f).toInt(),
+            (Color.green(accent) * .92f).toInt(),
+            (Color.blue(accent) * .92f).toInt(),
+        )
+    /** 深色主题的白色半透明控件底；浅色主题换成淡墨色，避免按钮在米黄背景上消失。 */
+    fun tint(alpha: Int): Int =
+        if (isLight) Color.argb((alpha * .55f).toInt().coerceAtLeast(8), 60, 45, 28)
+        else Color.argb(alpha, 255, 255, 255)
+
+    /** 主色上的文字/图标，统一白色。 */
+    val onAccent: Int get() = Color.WHITE
+    /** 选中胶囊/集数底色：固定正红，不随主题变成棕红。 */
+    val selection: Int get() = Color.parseColor("#E60012")
     val isLight: Boolean get() = Color.luminance(background) > .55f
-    const val POSTER_ASPECT = .7f
+
+    const val RADIUS_S = 8
+    const val RADIUS_M = 12
+    const val RADIUS_L = 16
+    const val RADIUS_XL = 24
+    const val RADIUS_FULL = 999
+
+    const val PAD_PHONE = 20
+    const val PAD_TV = 24
+    const val GAP = 12
+
+    /** 全站唯一海报比例：3:4。 */
+    const val POSTER_ASPECT = .75f
 
     /** 深色液态玻璃：半透明底 + 细描边，避免整块纯黑显得死板。 */
     fun glass(
         context: Context,
-        radius: Int = 24,
+        radius: Int = RADIUS_XL,
         strong: Boolean = false,
         light: Boolean = false,
     ) = GradientDrawable().apply {
+        // 玻璃控件必须跟随主题：米黄主题不能继续画深色玻璃，否则按钮会一直是黑的。
+        val lightSurface = light || isLight
         setColor(
-            if (light) Color.argb(240, 244, 244, 247)
-            else if (strong) Color.argb(248, 24, 25, 30)
-            else Color.argb(224, 19, 20, 24)
+            if (lightSurface) Color.argb(if (strong) 248 else 230, 255, 253, 247)
+            else Color.argb(if (strong) 242 else 224, 24, 24, 24)
         )
         cornerRadius = radius * context.resources.displayMetrics.density
         setStroke(
             maxOf(1, (1 * context.resources.displayMetrics.density).toInt()),
-            if (light) Color.argb(26, 0, 0, 0) else Color.argb(44, 255, 255, 255),
+            if (lightSurface) Color.argb(34, 60, 45, 28) else Color.argb(26, 255, 255, 255),
         )
     }
 
-    fun shape(context: Context, color: Int, border: Int = Color.TRANSPARENT, radius: Int = 10) =
+    fun shape(context: Context, color: Int, border: Int = Color.TRANSPARENT, radius: Int = RADIUS_M) =
         GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius * context.resources.displayMetrics.density
-            setStroke((2 * context.resources.displayMetrics.density).toInt(), border)
+            setStroke((1 * context.resources.displayMetrics.density).toInt(), border)
         }
 
     fun card(context: Context, focused: Boolean, selected: Boolean = false) =
         GradientDrawable().apply {
             setColor(if (focused) raised else if (selected) raised else surface)
-            cornerRadius = 7 * context.resources.displayMetrics.density
-            setStroke(maxOf(1, (2 * context.resources.displayMetrics.density).toInt()),
+            cornerRadius = RADIUS_L * context.resources.displayMetrics.density
+            setStroke(maxOf(1, (1 * context.resources.displayMetrics.density).toInt()),
                 if (focused) text else Color.TRANSPARENT)
         }
 }

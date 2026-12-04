@@ -33,7 +33,7 @@ internal class ProducerWorksDialog(
     private val more = Button(activity).apply { text = "正在加载…"; isEnabled = false }
     private val dialog: AlertDialog
     private fun dp(n: Int) = (n * activity.resources.displayMetrics.density).toInt()
-    private fun label(value: String) = TextView(activity).apply {
+    private fun label(value: String) = TvTextView(activity).apply {
         text = value; textSize = UiType.snap(15f); setTextColor(TvStyle.text)
         setPadding(dp(8), dp(6), dp(8), dp(6))
     }

@@ -172,7 +172,7 @@ class TvSocial(
     }
 
     private fun label(text: String, size: Float = 18f) =
-        TextView(activity).apply {
+        TvTextView(activity).apply {
             this.text = text
             textSize = UiType.snap(size)
             setTextColor(TvStyle.text)
@@ -206,7 +206,28 @@ class TvSocial(
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 background = TvVisual.panel(activity)
             }
-        body.addView(label("弹幕设置", if (narrow) 20f else 22f))
+        val titleRow =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+        titleRow.addView(
+            label("弹幕设置", if (narrow) 20f else 22f),
+            LinearLayout.LayoutParams(0, -2, 1f),
+        )
+        val close =
+            label("×", 22f).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+                setTextColor(TvStyle.text)
+                background = TvStyle.glass(activity, radius = TvStyle.RADIUS_FULL)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "关闭"
+                setOnClickListener { d.dismiss() }
+            }
+        titleRow.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+        body.addView(titleRow)
         val refreshers = mutableListOf<() -> Unit>()
         fun refreshOptions() {
             refreshers.forEach { it() }
@@ -333,8 +354,7 @@ class TvSocial(
             android.app.AlertDialog.Builder(activity).setTitle("弹幕读取诊断")
                 .setMessage(report).setPositiveButton("关闭", null).show()
         })
-        body.addView(label(if (narrow) "点按选项切换，下滑查看更多" else "方向键左右调节选项", if (narrow) 13f else 14f))
-        body.addView(button("关闭") { d.dismiss() })
+        // 关闭入口固定在右上角的小叉，底部不再放说明和关闭按钮。
         d.setContentView(ScrollView(activity).apply {
             isFillViewport = true
             addView(body)
@@ -381,7 +401,25 @@ class TvSocial(
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 background = TvVisual.panel(activity)
             }
-        body.addView(label("评论与剧评", 22f))
+        val titleRow =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+        titleRow.addView(label("评论与剧评", 22f), LinearLayout.LayoutParams(0, -2, 1f))
+        val close =
+            label("×", 22f).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+                setTextColor(TvStyle.text)
+                background = TvStyle.glass(activity, radius = TvStyle.RADIUS_FULL)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "关闭"
+                setOnClickListener { d.dismiss() }
+            }
+        titleRow.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+        body.addView(titleRow)
         val tabs = LinearLayout(activity)
         body.addView(tabs)
         val status = label("匿名读取 · 点赞数量只读", 14f)
@@ -519,7 +557,8 @@ class TvSocial(
                                 scoreCount.text =
                                     if (ratingCount > 0) "${ratingCount} 人评价" else "官网暂无公开评分"
                             }
-                            load.text = if (more) "加载更多评论" else if (mode) "官网剧评节选已读完" else "已到末尾"
+                            load.text = "加载更多评论"
+                            load.visibility = if (more && !mode) View.VISIBLE else View.GONE
                         }
                     } catch (_: Exception) {
                         main.post {
@@ -530,8 +569,14 @@ class TvSocial(
                                     mode == reviewMode
                             ) {
                                 busy = false
-                                load.text = "加载失败，按确认重试"
-                                status.text = "保留已有评论，重试使用原游标"
+                                if (mode) {
+                                    load.visibility = View.GONE
+                                    status.text = "加载失败，请重新打开剧评重试"
+                                } else {
+                                    load.text = "加载失败，点击重试"
+                                    load.visibility = View.VISIBLE
+                                    status.text = "保留已有评论，重试使用原游标"
+                                }
                             }
                         }
                     }
@@ -551,14 +596,13 @@ class TvSocial(
             reviewSummary.visibility = if (mode) View.VISIBLE else View.GONE
             scoreText.text = ""
             scoreCount.text = ""
+            load.visibility = if (mode) View.GONE else View.VISIBLE
             read()
         }
         tabs.addView(button("本集评论") { select(false) }, LinearLayout.LayoutParams(0, -2, 1f))
         tabs.addView(button("剧评") { select(true) }, LinearLayout.LayoutParams(0, -2, 1f))
         load = button("加载更多评论") { read() }
         body.addView(load)
-        body.addView(label("上下浏览，到底继续加载。发送、回复未接入。", 13f))
-        body.addView(button("关闭") { d.dismiss() })
         scroll.viewTreeObserver.addOnScrollChangedListener {
             val y = scroll.scrollY
             if (!reviewMode && y > 0 && y + scroll.height >= list.height - dp(80)) read()
@@ -597,7 +641,7 @@ class TvSocial(
     private inner class BulletView : View(activity) {
         var running = false
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = TvType.strong
             color = Color.WHITE
         }
         private val outline = Paint(fill).apply {

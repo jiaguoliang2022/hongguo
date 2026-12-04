@@ -3,7 +3,6 @@ package com.hongguotv.nativeapp
 
 import android.app.AlertDialog
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -26,10 +25,10 @@ internal class RelatedWorksView(
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     private fun label(value: String, size: Float = 15f) =
-        TextView(context).apply {
+        TvTextView(context).apply {
             text = value
             textSize = UiType.snap(size)
-            setTextColor(Color.WHITE)
+            setTextColor(TvStyle.text)
             includeFontPadding = false
         }
 
@@ -67,7 +66,7 @@ internal class RelatedWorksView(
         if (status.isNotBlank())
             addView(
                 label(status, 13f).apply {
-                    setTextColor(Color.LTGRAY)
+                    setTextColor(TvStyle.muted)
                     setPadding(0, dp(8), 0, dp(8))
                 }
             )
@@ -108,7 +107,7 @@ internal class RelatedWorksView(
         }
         if (related.isNotEmpty()) {
             addView(label("相关作品 · 同 IP · 不同作者", 16f).apply {
-                setTextColor(Color.LTGRAY)
+                setTextColor(TvStyle.muted)
                 setPadding(0, dp(12), 0, dp(4))
             })
             val all = label("全部相关作品 / ${related.size} 项 ›").apply {
