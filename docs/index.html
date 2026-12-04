@@ -28,6 +28,7 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 img{max-width:100%;display:block}
+figure{margin:0}
 a{color:inherit}
 .wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 22px}
 
@@ -91,13 +92,18 @@ h1 em{font-style:normal;background:linear-gradient(92deg,#ff9a7a,#ff4b3a 45%,#ff
 /* 真机截图外框 */
 .phone-stage{position:relative;display:flex;justify-content:center}
 .phone{
-  position:relative;width:clamp(224px,20vw,296px);aspect-ratio:1200/2670;border-radius:46px;padding:7px;
+  position:relative;width:clamp(224px,20vw,296px);border-radius:46px;padding:7px;
   background:linear-gradient(155deg,#4a4a52,#17171b 42%,#33333a);
   box-shadow:0 50px 110px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.10);
   transform:rotate(-3deg);transition:transform .55s var(--ease);
 }
 .phone:hover{transform:rotate(0) translateY(-6px)}
-.phone img{width:100%;height:100%;object-fit:cover;object-position:top center;border-radius:39px;display:block;background:#0b0b0e}
+/* 用 padding 撑高，老浏览器没有 aspect-ratio 时也不会塌成 0 高 */
+.phone:before{content:"";display:block;padding-top:222.5%}
+.phone img{
+  position:absolute;left:7px;top:7px;width:calc(100% - 14px);height:calc(100% - 14px);
+  object-fit:cover;object-position:top center;border-radius:39px;display:block;background:#0b0b0e;
+}
 .phone.small{width:236px}
 .glow{position:absolute;width:360px;height:360px;border-radius:50%;filter:blur(70px);background:rgba(255,90,69,.22);z-index:0;top:20px;right:-30px}
 
