@@ -182,6 +182,18 @@
       "sha256": "3cb1913a2248d27ca8f9710757ef34402018baaffff5b2111ac0b9601444e287",
       "apk": "santangguo-4.7.9.apk",
       "source": "santangguo-4.7.9-source.zip"
+    },
+    {
+      "versionName": "4.7.10",
+      "versionCode": 50029,
+      "tag": "tangsanguo-4.7.10",
+      "publishedAt": "2026-12-05",
+      "badge": "返回层级",
+      "notes": "任意页返回先回发现 · 发现再返回退后台/电视弹确认 · 设置去重 · 小智胶囊在线变绿",
+      "size": 34108791,
+      "sha256": "27be42dfbc2c2662f0a07e7f016f6ded1f0e2d852ca8c83d0ed771f6e67e10f1",
+      "apk": "santangguo-4.7.10.apk",
+      "source": "santangguo-4.7.10-source.zip"
     }
   ]
 }
