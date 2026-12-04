@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<link rel="preload" as="image" href="assets/home.webp" fetchpriority="high">
 <link rel="preconnect" href="https://gh-proxy.com" crossorigin>
 <link rel="preconnect" href="https://ghfast.top" crossorigin>
 <title>唐三果 · 手机与电视都能追的短剧 App</title>
@@ -334,7 +335,7 @@ footer a:hover{color:#fff}
       <div class="phone-stage">
         <div class="glow"></div>
         <figure class="phone">
-          <img src="assets/home.jpg" data-img="home" width="760" height="1691" alt="唐三果手机端发现页：万妖图录传第十五季、热门剧与底部导航">
+          <img src="assets/home.webp" data-img="home" width="520" height="1157" decoding="async" fetchpriority="high" style="background:#0d0d10 url(data:image/webp;base64,UklGRhQBAABXRUJQVlA4IAgBAACwBgCdASoSACgAPt1gpE0opaMiKq35EBuJZQCxHysvaDRgTDczcVbSMSpVl6Ny2npV6H5RjzUBpClSAtQD+AD+z3L7tRMrfCLYMofbqPsW35sbztDEo6q16IxWNk0AMnqdowA5aHRDbEKOEwMsHxi/ZHOtNMFcmK+LXO2CIe74JR1/4qHclZrZ1U+XokNdJ8/PWCMZxO9fxuOumjaX6YcsEHCBtdep30EFioeC+UFGp8PyH1smSkvsQCUNcGvZ747d5r40j0J0wOTzsOtqbCxfBUXFkSrPxRuNP1PrpOtLNEMf18TklvTLrSKQMMIIanXirFFei5qPxiN9fnAbUbrHQp8lwdnAAAA=) center/cover" alt="唐三果手机端发现页：万妖图录传第十五季、热门剧与底部导航">
         </figure>
       </div>
     </div>
@@ -481,7 +482,7 @@ footer a:hover{color:#fff}
         </div>
         <div class="spot-media reveal">
           <figure class="phone small">
-            <img src="assets/player.jpg" data-img="player" width="760" height="1691" alt="唐三果手机端播放页：弹幕、字幕、进度条与底部控制条">
+            <img src="assets/player.webp" data-img="player" width="520" height="1157" decoding="async" style="background:#0d0d10 url(data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAAAQBgCdASoSACgAPt1eqEyopSQiKrgN+RAbiWUAxzAhr+BViLYzAYhAWvaof6ohbWrQc4Qrztk26qAA/va0CNCpI5D7UOQkoeoQA8KuYXtmgP/s25I/BblPzJQk3eMz3JtTwOZXXO+N+uPQaI3WPH38s/ymu+Je8vgKatj6nvOFVAU5iD5GFHrp+CwF//tz0wD3fXflQCh/B6hjCJmKIfdKUSsNOpKhYdCPd2INKMflgVkh4aIQKJnabmUizsSQODgmXNLDCh2AalTFnYqQGtSngZIW6C5EbJgAAA==) center/cover" alt="唐三果手机端播放页：弹幕、字幕、进度条与底部控制条">
           </figure>
           <p class="fine" style="text-align:center">手机端播放页实拍 · 竖屏时 16:9 画面居中，上下留黑</p>
         </div>
@@ -686,27 +687,35 @@ footer a:hover{color:#fff}
   }
 
 
-  // 图片兜底：先走本站（同源、可缓存）；失败或 2.6 秒没下来，再切 GitHub 加速。
+  // 图片兜底：本站 webp -> gh-proxy -> ghfast -> 本站 jpg。失败或 2.6 秒没下来就换下一个。
   (function () {
     var RAW = 'https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/assets/';
     var PROXIES = ['https://gh-proxy.com/', 'https://ghfast.top/'];
-    var images = document.querySelectorAll('img[data-img]');
-    Array.prototype.forEach.call(images, function (img) {
-      var file = img.getAttribute('src');
-      var tried = 0, timer = null, done = false;
-      function next() {
+    var imgs = document.querySelectorAll('img[data-img]');
+    Array.prototype.forEach.call(imgs, function (img) {
+      var base = img.getAttribute('data-img');
+      var chain = ['assets/' + base + '.webp'];
+      PROXIES.forEach(function (p) { chain.push(p + RAW + base + '.webp'); });
+      chain.push(PROXIES[0] + RAW + base + '.jpg', 'assets/' + base + '.jpg');
+      var step = 0, done = false, timer = null;
+      function advance() {
         if (done) return;
-        if (tried >= PROXIES.length) {
-          img.style.opacity = '.35';
-          return;
-        }
-        img.src = PROXIES[tried++] + RAW + file.replace('assets/', '');
+        step++;
+        if (step >= chain.length) { img.style.opacity = '.4'; return; }
+        img.src = chain[step];
+        arm(2800);
+      }
+      function arm(ms) {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (!done && (!img.complete || img.naturalWidth < 2)) advance();
+        }, ms);
       }
       img.addEventListener('load', function () {
         if (img.naturalWidth > 1) { done = true; clearTimeout(timer); }
       });
-      img.addEventListener('error', next);
-      timer = setTimeout(function () { if (!done && (!img.complete || img.naturalWidth < 2)) next(); }, 2600);
+      img.addEventListener('error', function () { if (!done) advance(); });
+      if (!img.complete || img.naturalWidth < 2) arm(3000);
     });
   })();
 
