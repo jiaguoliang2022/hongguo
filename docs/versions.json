@@ -14,6 +14,18 @@
       "sha256": "84f3372495212e93e5c6719f4582910c251eedbdc43dceaeb2eeaff15e267084",
       "apk": "santangguo-4.6.184.apk",
       "source": "santangguo-4.6.184-source.zip"
+    },
+    {
+      "versionName": "4.6.185",
+      "versionCode": 50005,
+      "tag": "tangsanguo-4.6.185",
+      "publishedAt": "2026-12-04",
+      "badge": "播放控件修复",
+      "notes": "播放条图标固定白色 · 弹幕/追剧圆钮 · 选中底色正红",
+      "size": 9761376,
+      "sha256": "534cf49aff95812f68b8ba276430564d341d6c501facda75b646512f22ab0d58",
+      "apk": "santangguo-4.6.185.apk",
+      "source": "santangguo-4.6.185-source.zip"
     }
   ]
 }
