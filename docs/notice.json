@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "note": "站内公告。发一条推送：复制下面模板，改 id/title/body 后提交即可，客户端 3 小时内生效；id 不能和用过的重复。startAt/endAt 是毫秒时间戳，填 0 表示不限；minVersionCode/maxVersionCode 填 0 表示不限版本；url 留空则只有「知道了」。",
+  "notices": []
+}

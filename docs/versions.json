@@ -122,6 +122,18 @@
       "sha256": "6d0212f9e7a6eb96a954fb3b65cfe834b28da8afa73e83757becf3ff0aaed3ea",
       "apk": "santangguo-4.7.4.apk",
       "source": "santangguo-4.7.4-source.zip"
+    },
+    {
+      "versionName": "4.7.5",
+      "versionCode": 50024,
+      "tag": "tangsanguo-4.7.5",
+      "publishedAt": "2026-12-05",
+      "badge": "自动收起修复",
+      "notes": "控制条到点必收 · 连播不弹菜单 · HEVC 软解提示 · 调试浮层 · 站内公告",
+      "size": 34092404,
+      "sha256": "2d8ad17b6fd47fe687ee32566a488e7a2584f2ba19cd94e122d15a24ccc72e8f",
+      "apk": "santangguo-4.7.5.apk",
+      "source": "santangguo-4.7.5-source.zip"
     }
   ]
 }
