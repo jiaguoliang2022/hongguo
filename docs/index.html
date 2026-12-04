@@ -63,6 +63,43 @@ a.dl:hover{border-color:rgba(148,163,184,.38);background:rgba(255,255,255,.07)}
 .hbtn:active{transform:scale(.98)}
 .foot{text-align:center;color:#64748b;font-size:11px;margin-top:14px;line-height:1.7}
 .foot a{color:#93c5fd;text-decoration:none}
+@media(min-width:600px) and (max-width:899px){
+body{padding:30px 24px 36px}
+.wrap{max-width:680px}
+.card{padding:26px 24px 20px;border-radius:26px}
+.btns{grid-template-columns:1fr 1fr}
+.btns .dl.primary{grid-column:1/-1}
+.btns .dl:last-child{grid-column:1/-1}
+.ver{font-size:36px}
+}
+@media(min-width:900px){
+body{padding:38px 32px 44px}
+.wrap{max-width:1040px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.85fr);gap:22px;align-items:start}
+.card{padding:30px 28px 24px;border-radius:28px}
+.archive{margin-top:0}
+.head{gap:16px}
+.logo{width:72px;height:72px;border-radius:20px;font-size:32px}
+h1{font-size:26px}
+.sub{font-size:14px}
+.badge{margin-top:20px}
+.ver{font-size:40px}
+.notes{font-size:14px}
+.btns{grid-template-columns:1fr 1fr;gap:10px}
+.btns .dl.primary{grid-column:1/-1}
+.btns .dl:last-child{grid-column:1/-1}
+.meta{margin-top:18px;padding:14px}
+.tip{font-size:12px}
+.archive-head h2{font-size:19px}
+.archive-head span{font-size:12px}
+.archive-note{font-size:13px}
+.hver{font-size:21px}
+.hnotes{font-size:13.5px}
+.hbtn{padding:9px 14px;font-size:12.5px}
+.foot{grid-column:1/-1;margin-top:8px;font-size:12px}
+}
+@media(min-width:1280px){
+.wrap{max-width:1120px}
+}
 @media(max-width:380px){.card{padding:18px 15px 15px}.logo{width:54px;height:54px;font-size:24px}h1{font-size:20px}.ver{font-size:27px}}
 </style>
 </head>
