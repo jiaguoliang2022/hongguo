@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50024,
-  "versionName": "4.7.5",
+  "versionCode": 50025,
+  "versionName": "4.7.6",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.5：控制条到点必收（播放/暂停、手机/电视一致）；自动连播、无缝换集不再弹进度条；无 HEVC 硬解时失败提示给出「切软件解码」；播放页调试信息可叠加码率/帧率/丢帧；新增站内公告推送（GitHub Pages 静态 JSON，不用服务器）。",
+  "notes": "4.7.6：有新版会主动弹窗告知本次修了什么；同一版本只弹一次，点「以后再说」本版不再打扰，想更新到 设置 → 关于与高级 → 软件更新 手动点；每次打开 App 都会查一次新版。",
   "apk": {
-    "name": "santangguo-4.7.5.apk",
-    "size": 34092404,
-    "sha256": "2d8ad17b6fd47fe687ee32566a488e7a2584f2ba19cd94e122d15a24ccc72e8f",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.5/santangguo-4.7.5.apk",
+    "name": "santangguo-4.7.6.apk",
+    "size": 34092403,
+    "sha256": "7b679fdedbfdf6834bb9ca3161c2de361b7b655349c40c4cac9c3e1f3848f07e",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.6/santangguo-4.7.6.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.5/santangguo-4.7.5.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.5/santangguo-4.7.5.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.5/santangguo-4.7.5.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.6/santangguo-4.7.6.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.6/santangguo-4.7.6.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.6/santangguo-4.7.6.apk"
     ]
   }
 }

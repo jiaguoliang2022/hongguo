@@ -134,6 +134,18 @@
       "sha256": "2d8ad17b6fd47fe687ee32566a488e7a2584f2ba19cd94e122d15a24ccc72e8f",
       "apk": "santangguo-4.7.5.apk",
       "source": "santangguo-4.7.5-source.zip"
+    },
+    {
+      "versionName": "4.7.6",
+      "versionCode": 50025,
+      "tag": "tangsanguo-4.7.6",
+      "publishedAt": "2026-12-05",
+      "badge": "更新提示",
+      "notes": "每版只弹一次更新说明 · 取消后不再打扰 · 手动更新入口 · 冷启动必查",
+      "size": 34092403,
+      "sha256": "7b679fdedbfdf6834bb9ca3161c2de361b7b655349c40c4cac9c3e1f3848f07e",
+      "apk": "santangguo-4.7.6.apk",
+      "source": "santangguo-4.7.6-source.zip"
     }
   ]
 }
