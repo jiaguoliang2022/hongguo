@@ -110,6 +110,18 @@
       "sha256": "2f921659c14c04c4508f6ca8f045cbb8fdd8288ad49966601745db423fc2691b",
       "apk": "santangguo-4.7.3.apk",
       "source": "santangguo-4.7.3-source.zip"
+    },
+    {
+      "versionName": "4.7.4",
+      "versionCode": 50023,
+      "tag": "tangsanguo-4.7.4",
+      "publishedAt": "2026-12-04",
+      "badge": "权限与诊断",
+      "notes": "弹幕设置闪退修复 · 遥控键盘修复 · 统一权限流 · 检测改真拉流 · 实际码率 · 日志导出",
+      "size": 34092395,
+      "sha256": "6d0212f9e7a6eb96a954fb3b65cfe834b28da8afa73e83757becf3ff0aaed3ea",
+      "apk": "santangguo-4.7.4.apk",
+      "source": "santangguo-4.7.4-source.zip"
     }
   ]
 }

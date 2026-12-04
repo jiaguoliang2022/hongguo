@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50022,
-  "versionName": "4.7.3",
+  "versionCode": 50023,
+  "versionName": "4.7.4",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.3：修更新卡在中途（前台服务续传/45秒判死换线）；云预约改本机账本，无需登录、上线本机提醒、可导出恢复、手机电视局域网合并；详情页去掉空白加载页；弹幕设置改右侧抽屉并加位置；电视遥控连接状态入口；解析失败按容器嗅探重试，TS 时间戳窗口放大；米黄主题下播放页控件统一深色底座。",
+  "notes": "4.7.4：弹幕设置不再闪退（系统弹窗兜底+崩溃记录）；遥控面板语音/打字输入时键盘不再被秒收；语音前先要麦克风权限；「检测连接与播放」改成真拉流验证，能播就报通过；播放信息新增实际码率与帧率；设置里可调「选集每页」与自动收起秒数；伴机代解码未配置时收起；新增调试模式与一键导出日志（txt），把文件发过来即可；安装/更新后首次启动统一申请权限，拒绝后用到时再提示，去系统设置回来自动续上。",
   "apk": {
-    "name": "santangguo-4.7.3.apk",
-    "size": 34076018,
-    "sha256": "2f921659c14c04c4508f6ca8f045cbb8fdd8288ad49966601745db423fc2691b",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.3/santangguo-4.7.3.apk",
+    "name": "santangguo-4.7.4.apk",
+    "size": 34092395,
+    "sha256": "6d0212f9e7a6eb96a954fb3b65cfe834b28da8afa73e83757becf3ff0aaed3ea",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.4/santangguo-4.7.4.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.3/santangguo-4.7.3.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.3/santangguo-4.7.3.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.3/santangguo-4.7.3.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.4/santangguo-4.7.4.apk",
+      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.4/santangguo-4.7.4.apk",
+      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.4/santangguo-4.7.4.apk"
     ]
   }
 }
