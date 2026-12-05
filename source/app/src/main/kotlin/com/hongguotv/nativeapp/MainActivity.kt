@@ -14597,6 +14597,23 @@ class MainActivity : Activity() {
                 library.frameMode = VideoFrameMode.entries[index]
                 playerView?.resizeMode = frameResizeMode()
                 playerView?.post { applyFrameScale() }
+                // 临时自检：选完铺满模式直接把"视频真实宽高 / 渲染表面类型与尺寸 / 倍数"弹出来，
+                // 拿不到 logcat 时靠这一行就能判断是没拿到宽高、还是画面根本不受缩放影响。
+                if (library.frameMode != VideoFrameMode.FIT) {
+                    main.postDelayed({
+                        val pv = playerView
+                        val surface = pv?.videoSurfaceView
+                        val size = player?.videoSize
+                        val detail =
+                            "画面 ${library.frameMode.label}" +
+                                " · 视频 ${size?.width}x${size?.height}@${size?.pixelWidthHeightRatio}" +
+                                " · 表面 ${surface?.javaClass?.simpleName} ${surface?.width}x${surface?.height}" +
+                                " 倍数 ${surface?.scaleX}" +
+                                " · 容器 ${pv?.width}x${pv?.height}"
+                        android.util.Log.i("HongguoTV", "frame-diag $detail")
+                        Toast.makeText(this@MainActivity, detail, Toast.LENGTH_LONG).show()
+                    }, 350)
+                }
                 if (anchor.tag != "playback-settings")
                     anchor.text = (if (inPlayer) "画面 " else "画面模式  ·  ") + library.frameMode.label
             },
