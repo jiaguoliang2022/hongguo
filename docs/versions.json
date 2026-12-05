@@ -350,6 +350,18 @@
       "sha256": "d81bbb868ce087d510a4b58af1f35f2a2ea4321dd2634e61666f01ba88160e6f",
       "apk": "santangguo-4.7.31.apk",
       "source": "santangguo-4.7.31-source.zip"
+    },
+    {
+      "versionName": "4.7.32",
+      "versionCode": 50051,
+      "tag": "tangsanguo-4.7.32",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "追剧/最近观看顶栏与海报统一；状态角标只留正红；主播放按钮由白底改正红",
+      "size": 34119122,
+      "sha256": "98ecacaa7af33f21de6a28a3fafcd3cfe618f21412c130118dd34bf53ead87db",
+      "apk": "santangguo-4.7.32.apk",
+      "source": "santangguo-4.7.32-source.zip"
     }
   ]
 }
