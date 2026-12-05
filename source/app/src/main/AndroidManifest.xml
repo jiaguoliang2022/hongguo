@@ -25,6 +25,7 @@
                 <action android:name="com.hongguotv.nativeapp.RESERVATION_CHECK"/>
             </intent-filter>
         </receiver>
+        <activity android:name="com.hongguotv.nativeapp.CrashActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@style/AppTheme"/>
         <activity android:name="com.hongguotv.nativeapp.DownloadPickerActivity" android:exported="false" android:screenOrientation="unspecified" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"/>
         <activity android:name="com.hongguotv.nativeapp.DownloadManagerActivity" android:exported="false" android:screenOrientation="unspecified" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"/>
         <activity android:name="com.hongguotv.nativeapp.DownloadSettingsActivity" android:exported="false" android:screenOrientation="unspecified" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"/>

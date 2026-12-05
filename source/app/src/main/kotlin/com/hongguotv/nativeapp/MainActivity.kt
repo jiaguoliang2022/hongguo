@@ -99,7 +99,7 @@ class MainActivity : Activity() {
     private val repository = ContentRepository(playbackSession = PlaybackDeviceSession.shared)
     init {
         // 详情页选集不再每次等一次网络：最近 8 部进内存，最近 30 部落盘（6 小时）。
-        repository.installDetailCache(cacheDir)
+        runCatching { repository.installDetailCache(cacheDir) }
     }
     private val noticeCenter by lazy { NoticeCenter(this, repository.http) }
     private val phoneCatalog by lazy {
@@ -1511,7 +1511,7 @@ class MainActivity : Activity() {
         }
         val logo =
             ImageView(this).apply {
-                setImageResource(R.mipmap.ic_launcher)
+                setImageResource(R.drawable.brand_mark)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 alpha = 0f
                 scaleX = 1.22f

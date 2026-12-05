@@ -26,7 +26,16 @@ internal object CrashLog {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { write(app, "crash", error) }
+            val report = runCatching { write(app, "crash", error) }.getOrNull()
+            // 没连电脑就没有 logcat：直接把栈拉到一个纯系统控件页面上，让用户能截图/复制回传。
+            runCatching {
+                val intent =
+                    android.content.Intent(app, CrashActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        .putExtra(CrashActivity.EXTRA_TRACE, report.orEmpty())
+                app.startActivity(intent)
+                Thread.sleep(600)
+            }
             previous?.uncaughtException(thread, error)
         }
     }
@@ -50,7 +59,7 @@ internal object CrashLog {
         runCatching { File(context.filesDir, DIR).listFiles()?.forEach { it.delete() } }
     }
 
-    private fun write(context: Context, tag: String, error: Throwable) {
+    private fun write(context: Context, tag: String, error: Throwable): String {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
         val stamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
         val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
@@ -69,5 +78,6 @@ internal object CrashLog {
         // 只保留最近 3 份。
         dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }
             ?.drop(3)?.forEach { it.delete() }
+        return body
     }
 }
