@@ -6,11 +6,11 @@
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.12：修「网站下载 / 在线更新失败」——剔除了已失效的 ghfast.top、ghproxy.net 两路加速，换成实测可用的 gh-proxy.org、ghproxy.imciel.com，并加入 jsDelivr 清单兜底；下载失败时会自动换到下一路，不再一路失败就整体报错。",
+  "notes": "4.7.12：修「网站下载 / 在线更新失败」——剔除已失效的 ghfast.top、ghproxy.net 两路加速，换成实测可用的 gh-proxy.org、ghproxy.imciel.com、ghfile.geekertao.top；下载失败自动换到下一路线路，并在提示里说明是哪一路失败。",
   "apk": {
     "name": "santangguo-4.7.12.apk",
-    "size": 34108784,
-    "sha256": "521332d3d42b6ee1af906aa80d2831b1935caf98094c9e8d10f3854ac84abd2b",
+    "size": 34108789,
+    "sha256": "8879c034d42ed5f1fac8e820414399e629abcec0484998df64c055fecb74ff8f",
     "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
     "mirrors": [
       "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",

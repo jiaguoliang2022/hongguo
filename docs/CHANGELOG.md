@@ -9,7 +9,7 @@
   - 根因一：ghfast.top 证书失效（TLS 握手直接失败），ghproxy.net 连接超时，两路「加速」实际已死
   - 根因二：下载是按顺序串行试，主线路（gh-proxy.com）不通时后面接的是 GitHub 直连和这两路死域名，等于全灭
   - 修法：剔除 ghfast.top、ghproxy.net；换成实测可用的 gh-proxy.org、ghproxy.imciel.com、ghfile.geekertao.top
-  - 修法：清单检查新增 jsDelivr 兜底（cdn.jsdelivr.net），与 Pages / 加速站并发抢答，12 秒内必有结果
+  - 修法：清单检查把 Pages、gh-proxy.com、gh-proxy.org、ghproxy.imciel、raw、GitHub 直连六路并发抢答，12 秒内必有结果
   - 修法：下载线路选择里「ghfast / ghproxy.net」换成「gh-proxy.org」，手动锁定线路不会选到已死的站
 
 ## 4.7.11（50030）· 2026-12-05
