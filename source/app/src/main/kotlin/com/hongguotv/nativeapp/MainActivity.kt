@@ -1397,6 +1397,29 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 换页遮罩：先盖一层跟主题同色的不透明底，等新页面首帧画出来再淡出。
+     * 作用是"原子换页"——中间无论重建几帧、旧页有没有残影，用户都看不到别的页面。
+     */
+    private fun curtain(host: android.view.ViewGroup) {
+        val veil =
+            View(this).apply {
+                setBackgroundColor(TvStyle.background)
+                isClickable = false
+                isFocusable = false
+            }
+        host.addView(veil, android.widget.FrameLayout.LayoutParams(-1, -1))
+        veil.post {
+            if (veil.parent !== host) return@post
+            veil
+                .animate()
+                .alpha(0f)
+                .setDuration(150)
+                .withEndAction { host.removeView(veil) }
+                .start()
+        }
+    }
+
     /** 详情页剧集还没回来时的占位：标题条 + 集数方块，和真选集区同一套尺寸，回来原地替换。 */
     private fun phoneEpisodeSkeleton(): View {
         val wrap = column().apply { setPadding(0, dp(20), 0, dp(6)) }
@@ -1510,6 +1533,7 @@ class MainActivity : Activity() {
         val vertical = (resources.displayMetrics.heightPixels * .05f).toInt()
         container.setPadding(horizontal, vertical, horizontal, vertical)
         root.addView(container, FrameLayout.LayoutParams(-1, -1))
+        curtain(root)
         if (title != null) {
             val heading = row()
             addButton(heading, "‹ 返回") { goBack() }
