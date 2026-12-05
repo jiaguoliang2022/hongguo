@@ -194,6 +194,18 @@
       "sha256": "27be42dfbc2c2662f0a07e7f016f6ded1f0e2d852ca8c83d0ed771f6e67e10f1",
       "apk": "santangguo-4.7.10.apk",
       "source": "santangguo-4.7.10-source.zip"
+    },
+    {
+      "versionName": "4.7.11",
+      "versionCode": 50030,
+      "tag": "tangsanguo-4.7.11",
+      "publishedAt": "2026-12-05",
+      "badge": "按键设置",
+      "notes": "菜单键动作可选 · 长按返回退出（电视首页，默认关）",
+      "size": 34108784,
+      "sha256": "eaa90cf6c9b1dd4f78c7d4a5126ea2cc51284b64ab8a3fb6a9cd87ede174ce81",
+      "apk": "santangguo-4.7.11.apk",
+      "source": "santangguo-4.7.11-source.zip"
     }
   ]
 }
