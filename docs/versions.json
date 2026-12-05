@@ -386,6 +386,18 @@
       "sha256": "8009676371f0aa4146120438a8ccd31f3ba3ae43a3d81d9593852d1e55bb5f93",
       "apk": "santangguo-4.7.34.apk",
       "source": "santangguo-4.7.34-source.zip"
+    },
+    {
+      "versionName": "4.7.35",
+      "versionCode": 50054,
+      "tag": "tangsanguo-4.7.35",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修复启动闪退：启动页改用PNG、去掉monochrome、新增崩溃自检页可直接看错误栈",
+      "size": 34093810,
+      "sha256": "08a7a37e8614b2606cf946645c7df60b6b42d69cb0d17dcb45ee9cd3c1fe4b23",
+      "apk": "santangguo-4.7.35.apk",
+      "source": "santangguo-4.7.35-source.zip"
     }
   ]
 }
