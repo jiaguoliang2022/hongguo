@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50046,
-  "versionName": "4.7.27",
+  "versionCode": 50047,
+  "versionName": "4.7.28",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "点开剧集不再闪空白：详情页首屏直接复用刚点的那张卡片海报，高清封面回来后再替换",
+  "notes": "暗夜主题下排行榜/新剧榜/观看统计不再变白页，榜单胶囊可见；发现页删掉与右上角重复的榜单横条；真人剧/AI剧标题整行可点=查看全部；新剧榜与观看统计铺满状态栏",
   "apk": {
-    "name": "santangguo-4.7.27.apk",
-    "size": 34125161,
-    "sha256": "33ea55ea5322d6e25c93f1709048b1fb2ca0a4236c013b96d01cbec47b272ce5",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.27/santangguo-4.7.27.apk",
+    "name": "santangguo-4.7.28.apk",
+    "size": 34125160,
+    "sha256": "0c03e37479b2e13b35aa1074802d0a857680dab00a8487f6f92865a9f0df34c4",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.27/santangguo-4.7.27.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.27/santangguo-4.7.27.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.27/santangguo-4.7.27.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.27/santangguo-4.7.27.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk"
     ]
   }
 }
