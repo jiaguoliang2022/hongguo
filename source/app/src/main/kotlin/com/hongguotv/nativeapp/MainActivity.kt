@@ -13599,6 +13599,13 @@ class MainActivity : Activity() {
 
                         override fun onRenderedFirstFrame() {
                             if (active() && waitingForFirstFrame) playbackFirstFrame()
+                            main.post { syncDanmakuBand() }
+                        }
+
+                        // 视频真实宽高出来（或切集/换源变了）就重算一次画面倍数，
+                        // 否则等比铺满/拉伸铺满要等下一次布局才生效。
+                        override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                            main.post { syncDanmakuBand() }
                         }
 
                         override fun onPlaybackStateChanged(state: Int) {
@@ -14537,38 +14544,51 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 画面模式只交给 PlayerView 的 FIT / FILL；「等比铺满」由我们自己放大画面表面。
+     * 画面模式全部由我们自己算，不再交给 PlayerView 的 resizeMode。
      *
-     * 原因：ZOOM 依赖 AspectRatioFrameLayout 内部对画面子视图做缩放，这套逻辑在
-     * 换成 TextureView + GL 特效链、以及后面加的解码内核之后就不再生效了（表现出来
-     * 就是选了等比铺满仍按原比例播、上下留大黑边）。这里改成不依赖它：
-     * FIT 拿到的是"画面真实大小的矩形"，按它的倍数放大到铺满容器，任何内核都有效。
+     * 背景：换成 TextureView + 画质增强特效链、以及后面加的解码内核之后，
+     * AspectRatioFrameLayout 那套"按模式改子视图尺寸"的逻辑已经不生效了——
+     * 选了等比铺满、拉伸铺满都还是原比例，上下两条大黑边。
+     *
+     * 现在的做法：控件永远按"完整画面"把视频摆成真实大小的矩形，
+     * 再对这个矩形做一次线性变换：等比铺满按 cover/fit 放大，拉伸铺满直接拉满容器。
+     * 只要拿得到视频真实宽高，任何内核都成立。
      */
-    private fun frameResizeMode() =
-        when (library.frameMode) {
-            VideoFrameMode.FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-            VideoFrameMode.ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-            VideoFrameMode.FILL -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-        }
+    private fun frameResizeMode() = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
 
-    /** 等比铺满：把已按 FIT 摆好的画面表面按比例放大到盖满容器。 */
     private fun applyFrameScale() {
         val pv = playerView ?: return
         val surface = pv.videoSurfaceView ?: return
         val size = player?.videoSize
+        if (size == null || size.width <= 0 || size.height <= 0) return
         val boxW = pv.width.toFloat()
         val boxH = pv.height.toFloat()
-        if (size == null || size.width <= 0 || size.height <= 0 || boxW <= 0f || boxH <= 0f) return
+        val laidW = surface.width.toFloat()
+        val laidH = surface.height.toFloat()
         val videoW = size.width * size.pixelWidthHeightRatio
         val videoH = size.height.toFloat()
-        if (videoW <= 0f || videoH <= 0f) return
-        val fit = minOf(boxW / videoW, boxH / videoH)
-        val cover = maxOf(boxW / videoW, boxH / videoH)
-        val factor = if (library.frameMode == VideoFrameMode.ZOOM) cover / fit else 1f
-        surface.pivotX = surface.width / 2f
-        surface.pivotY = surface.height / 2f
-        surface.scaleX = factor
-        surface.scaleY = factor
+        if (boxW <= 0f || boxH <= 0f || laidW <= 0f || laidH <= 0f || videoW <= 0f || videoH <= 0f) return
+        surface.pivotX = laidW / 2f
+        surface.pivotY = laidH / 2f
+        when (library.frameMode) {
+            VideoFrameMode.FIT -> {
+                surface.scaleX = 1f
+                surface.scaleY = 1f
+            }
+            VideoFrameMode.ZOOM -> {
+                // cover/fit：按短边放大到盖满，多出来的部分裁掉。
+                val fit = minOf(boxW / videoW, boxH / videoH)
+                val cover = maxOf(boxW / videoW, boxH / videoH)
+                val factor = if (fit > 0f) cover / fit else 1f
+                surface.scaleX = factor
+                surface.scaleY = factor
+            }
+            VideoFrameMode.FILL -> {
+                // 拉伸铺满：直接按容器/画面矩形拉，比例被改变是有意的。
+                surface.scaleX = boxW / laidW
+                surface.scaleY = boxH / laidH
+            }
+        }
     }
 
     private fun showFramePicker(anchor: TextView, inPlayer: Boolean) {
@@ -15417,6 +15437,7 @@ class MainActivity : Activity() {
                 library.frameMode =
                     if (library.frameMode == VideoFrameMode.FIT) VideoFrameMode.FILL else VideoFrameMode.FIT
                 playerView?.resizeMode = frameResizeMode()
+                playerView?.post { applyFrameScale() }
                 showGestureHud("画面 " + library.frameMode.label)
             },
             onHud = { showGestureHud(it) },
