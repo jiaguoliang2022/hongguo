@@ -14516,13 +14516,8 @@ class MainActivity : Activity() {
         if (::hud.isInitialized) {
             hud.setPadding(dp(widthDp() * .05f), dp(12), dp(widthDp() * .05f), hudBottomPadding())
         }
-        val params = view.layoutParams as FrameLayout.LayoutParams
-        if (params.width != root.width || params.height != root.height) {
-            params.width = root.width
-            params.height = root.height
-            params.gravity = Gravity.CENTER
-            view.layoutParams = params
-        }
+        // 尺寸交给 applyFrameScale 统一算：等比铺满要放大到画布之外，这里不能再压回整屏。
+        applyFrameScale()
         view.rotation = 0f
     }
     private fun updatePersistentProgress() {
@@ -14553,38 +14548,53 @@ class MainActivity : Activity() {
      */
     private fun frameResizeMode() = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
 
+    /**
+     * 画面铺满：不去缩放视频表面，而是把播放器本身放大到画布之外、由外层裁掉。
+     *
+     * 这条路上只依赖"改真实的 View 尺寸"，对 SurfaceView 和 TextureView 都成立——
+     * 之前对它做 scaleX/scaleY，如果底层是 SurfaceView 就完全无效（独立合成层不认 View 变换），
+     * 表现就是"选了等比铺满还是原比例"。
+     *
+     * 等比铺满：按 cover/fit 放大整块播放器；
+     * 拉伸铺满：播放器保持铺满画布，再对表面做非等比缩放（TextureView 才支持，其余按等比处理）。
+     */
     private fun applyFrameScale() {
         val pv = playerView ?: return
-        val surface = pv.videoSurfaceView ?: return
+        val boxW = root.width
+        val boxH = root.height
+        if (boxW <= 0 || boxH <= 0) return
         val size = player?.videoSize
-        if (size == null || size.width <= 0 || size.height <= 0) return
-        val boxW = pv.width.toFloat()
-        val boxH = pv.height.toFloat()
-        val laidW = surface.width.toFloat()
-        val laidH = surface.height.toFloat()
-        val videoW = size.width * size.pixelWidthHeightRatio
-        val videoH = size.height.toFloat()
-        if (boxW <= 0f || boxH <= 0f || laidW <= 0f || laidH <= 0f || videoW <= 0f || videoH <= 0f) return
-        surface.pivotX = laidW / 2f
-        surface.pivotY = laidH / 2f
-        when (library.frameMode) {
-            VideoFrameMode.FIT -> {
-                surface.scaleX = 1f
-                surface.scaleY = 1f
-            }
-            VideoFrameMode.ZOOM -> {
-                // cover/fit：按短边放大到盖满，多出来的部分裁掉。
+        var factor = 1f
+        if (size != null && size.width > 0 && size.height > 0) {
+            val videoW = size.width * size.pixelWidthHeightRatio
+            val videoH = size.height.toFloat()
+            if (videoW > 0f && videoH > 0f) {
                 val fit = minOf(boxW / videoW, boxH / videoH)
                 val cover = maxOf(boxW / videoW, boxH / videoH)
-                val factor = if (fit > 0f) cover / fit else 1f
-                surface.scaleX = factor
-                surface.scaleY = factor
+                if (library.frameMode == VideoFrameMode.ZOOM && fit > 0f) factor = cover / fit
             }
-            VideoFrameMode.FILL -> {
-                // 拉伸铺满：直接按容器/画面矩形拉，比例被改变是有意的。
-                surface.scaleX = boxW / laidW
-                surface.scaleY = boxH / laidH
-            }
+        }
+        val targetW = (boxW * factor).toInt()
+        val targetH = (boxH * factor).toInt()
+        val params = pv.layoutParams as? FrameLayout.LayoutParams
+        if (params == null || params.width != targetW || params.height != targetH) {
+            pv.layoutParams =
+                (params ?: FrameLayout.LayoutParams(-1, -1)).apply {
+                    width = targetW
+                    height = targetH
+                    gravity = Gravity.CENTER
+                }
+        }
+        // 拉伸铺满：表面再拉一次（只有 TextureView 认这个变换，SurfaceView 会退化成等比，不崩）
+        val surface = pv.videoSurfaceView
+        if (surface != null && library.frameMode == VideoFrameMode.FILL &&
+            surface.width > 0 && surface.height > 0
+        ) {
+            surface.scaleX = boxW / surface.width.toFloat()
+            surface.scaleY = boxH / surface.height.toFloat()
+        } else if (surface != null) {
+            surface.scaleX = 1f
+            surface.scaleY = 1f
         }
     }
 
