@@ -338,6 +338,18 @@
       "sha256": "9a0193eaa5bb8305082a4afe5ddea809a2713165fa827460818176d13d872e90",
       "apk": "santangguo-4.7.30.apk",
       "source": "santangguo-4.7.30-source.zip"
+    },
+    {
+      "versionName": "4.7.31",
+      "versionCode": 50050,
+      "tag": "tangsanguo-4.7.31",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "统一手机端顶栏/胶囊/海报卡三件套：选中态全部红底白字，胶囊 36dp，海报圆角统一 16dp",
+      "size": 34119126,
+      "sha256": "d81bbb868ce087d510a4b58af1f35f2a2ea4321dd2634e61666f01ba88160e6f",
+      "apk": "santangguo-4.7.31.apk",
+      "source": "santangguo-4.7.31-source.zip"
     }
   ]
 }
