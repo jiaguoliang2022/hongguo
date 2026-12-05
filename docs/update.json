@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50030,
-  "versionName": "4.7.11",
+  "versionCode": 50031,
+  "versionName": "4.7.12",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.11：新增「设置 → 播放设置 → 遥控与按键」——菜单键动作可选「弹出剧集面板 / 开关弹幕 / 不响应」，长按返回键直接退出（仅电视首页，默认关闭）。",
+  "notes": "4.7.12：修「网站下载 / 在线更新失败」——剔除了已失效的 ghfast.top、ghproxy.net 两路加速，换成实测可用的 gh-proxy.org、ghproxy.imciel.com，并加入 jsDelivr 清单兜底；下载失败时会自动换到下一路，不再一路失败就整体报错。",
   "apk": {
-    "name": "santangguo-4.7.11.apk",
+    "name": "santangguo-4.7.12.apk",
     "size": 34108784,
-    "sha256": "eaa90cf6c9b1dd4f78c7d4a5126ea2cc51284b64ab8a3fb6a9cd87ede174ce81",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.11/santangguo-4.7.11.apk",
+    "sha256": "521332d3d42b6ee1af906aa80d2831b1935caf98094c9e8d10f3854ac84abd2b",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.11/santangguo-4.7.11.apk",
-      "https://ghfast.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.11/santangguo-4.7.11.apk",
-      "https://ghproxy.net/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.11/santangguo-4.7.11.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk"
     ]
   }
 }

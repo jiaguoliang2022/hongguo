@@ -206,6 +206,18 @@
       "sha256": "eaa90cf6c9b1dd4f78c7d4a5126ea2cc51284b64ab8a3fb6a9cd87ede174ce81",
       "apk": "santangguo-4.7.11.apk",
       "source": "santangguo-4.7.11-source.zip"
+    },
+    {
+      "versionName": "4.7.12",
+      "versionCode": 50031,
+      "tag": "tangsanguo-4.7.12",
+      "publishedAt": "2026-12-05",
+      "badge": "下载线路修复",
+      "notes": "剔除失效的 ghfast.top、ghproxy.net · 换用 gh-proxy.org、ghproxy.imciel.com · jsDelivr 清单兜底 · 下载失败自动换线",
+      "size": 34108784,
+      "sha256": "521332d3d42b6ee1af906aa80d2831b1935caf98094c9e8d10f3854ac84abd2b",
+      "apk": "santangguo-4.7.12.apk",
+      "source": "santangguo-4.7.12-source.zip"
     }
   ]
 }
