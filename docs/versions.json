@@ -254,6 +254,18 @@
       "sha256": "309129ebcd35a8dfea199e85823eac2bc2a803c5981f829902de411665888aba",
       "apk": "santangguo-4.7.22.apk",
       "source": "santangguo-4.7.22-source.zip"
+    },
+    {
+      "versionName": "4.7.24",
+      "versionCode": 50043,
+      "tag": "tangsanguo-4.7.24",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "发现页提速+骨架屏视觉焕新：分类并发与本地快照、底栏与启动动效、换页去黑闪",
+      "size": 34125158,
+      "sha256": "3fde0ac222fd7814d8f934e1517f916f847f1da09990342b0fd1d5c7b5c13d8b",
+      "apk": "santangguo-4.7.24.apk",
+      "source": "santangguo-4.7.24-source.zip"
     }
   ]
 }
