@@ -1,13 +1,14 @@
 {
-  "enabled": false,
+  "enabled": true,
   "repo": "jiaguoliang2022/hongguo-crash",
   "token": "",
   "policy": {
-    "note": "客户端每次启动读这份配置决定是否上报；填好 repo+token 并把 enabled 改为 true 即生效，客户端不用重发版。",
-    "payload": "仅版本号、系统版本、机型、异常类型与消息、本应用栈帧；不含剧集、搜索词、播放地址、账号。",
-    "dedupe": "同一异常指纹 24 小时内只报一次；每台设备每次启动最多报 2 条，本地最多留 5 条。",
-    "labels": [
-      "crash"
-    ]
-  }
+    "note": "客户端只把崩溃摘要 POST 到 endpoint；GitHub 凭据保存在中转服务的 Secret 里，不下发到任何客户端或公开文件。中转服务不可用时上报静默失败，数据留在本机等下次。",
+    "dedupe": "同一指纹 24 小时内只报一次",
+    "maxPerLaunch": 2,
+    "maxPending": 5,
+    "retention": "issue 由仓库 owner 定期清理"
+  },
+  "endpoint": "https://hg-crash.jiaguoliang2022.workers.dev/",
+  "key": "hg7k29x"
 }

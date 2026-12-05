@@ -59,16 +59,24 @@ internal object CrashReporter {
         if (pending.isEmpty()) return
         val config = readConfig() ?: return
         if (!config.optBoolean("enabled", false)) return
+        // 首选中转地址：token 不在客户端，地址公开也无所谓；
+        // 兼容旧配置里的 repo + token 直连方式。
+        val endpoint = config.optString("endpoint").trim()
+        val key = config.optString("key").trim()
         val repo = config.optString("repo").trim()
         val token = config.optString("token").trim()
-        if (repo.isBlank() || token.isBlank()) return
+        val useEndpoint = endpoint.startsWith("http")
+        if (!useEndpoint && (repo.isBlank() || token.isBlank())) return
         pending.take(MAX_PER_LAUNCH).forEach { file ->
             val payload = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return@forEach
-            val key = payload.optString("fingerprint")
+            val fp = payload.optString("fingerprint")
             val now = System.currentTimeMillis()
-            seen[key]?.let { if (now - it < DEDUPE_MS) { file.delete(); return@forEach } }
-            if (post(repo, token, payload)) {
-                seen[key] = now
+            seen[fp]?.let { if (now - it < DEDUPE_MS) { file.delete(); return@forEach } }
+            val title = issueTitle(payload)
+            val body = issueBody(payload)
+            val ok = if (useEndpoint) postEndpoint(endpoint, key, title, body) else post(repo, token, title, body)
+            if (ok) {
+                seen[fp] = now
                 file.delete()
             }
         }
@@ -138,26 +146,43 @@ internal object CrashReporter {
             }
         }.getOrNull()
 
-    private fun post(repo: String, token: String, payload: JSONObject): Boolean =
+    private fun issueTitle(payload: JSONObject): String {
+        val type = payload.optString("type").substringAfterLast('.').take(60)
+        return "[crash] $type · v${payload.optString("versionName")}"
+    }
+
+    private fun issueBody(payload: JSONObject): String =
+        buildString {
+            appendLine("<!-- hg-crash -->")
+            appendLine("- 版本：${payload.optString("versionName")}(${payload.optLong("versionCode")})")
+            appendLine("- 系统：Android API ${payload.optInt("sdk")} · ${payload.optString("model")}")
+            appendLine("- 线程：${payload.optString("thread")}")
+            appendLine("- 时间：${payload.optString("at")}")
+            appendLine("- 指纹：`${payload.optString("fingerprint")}`")
+            appendLine()
+            appendLine("**${payload.optString("type")}**")
+            payload.optString("message").takeIf { it.isNotBlank() }?.let { appendLine("> $it") }
+            appendLine()
+            appendLine("```")
+            appendLine(payload.optString("frames"))
+            appendLine("```")
+        }
+
+    /** 走中转（Cloudflare Worker 之类）：只发标题和正文，不携带任何凭据。 */
+    private fun postEndpoint(url: String, key: String, title: String, body: String): Boolean =
         runCatching {
-            val title =
-                "[crash] ${payload.optString("type").substringAfterLast('.').take(60)} · v${payload.optString("versionName")}"
-            val body =
-                buildString {
-                    appendLine("<!-- hg-crash -->")
-                    appendLine("- 版本：${payload.optString("versionName")}(${payload.optLong("versionCode")})")
-                    appendLine("- 系统：Android API ${payload.optInt("sdk")} · ${payload.optString("model")}")
-                    appendLine("- 线程：${payload.optString("thread")}")
-                    appendLine("- 时间：${payload.optString("at")}")
-                    appendLine("- 指纹：`${payload.optString("fingerprint")}`")
-                    appendLine()
-                    appendLine("**${payload.optString("type")}**")
-                    payload.optString("message").takeIf { it.isNotBlank() }?.let { appendLine("> $it") }
-                    appendLine()
-                    appendLine("```")
-                    appendLine(payload.optString("frames"))
-                    appendLine("```")
-                }
+            val json = JSONObject().put("title", title).put("body", body).toString()
+            val builder =
+                Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .post(json.toRequestBody("application/json".toMediaType()))
+            if (key.isNotBlank()) builder.header("X-Hg-Key", key)
+            http.newCall(builder.build()).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
+
+    private fun post(repo: String, token: String, title: String, body: String): Boolean =
+        runCatching {
             val json =
                 JSONObject()
                     .put("title", title)
