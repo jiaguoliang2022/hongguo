@@ -362,6 +362,18 @@
       "sha256": "98ecacaa7af33f21de6a28a3fafcd3cfe618f21412c130118dd34bf53ead87db",
       "apk": "santangguo-4.7.32.apk",
       "source": "santangguo-4.7.32-source.zip"
+    },
+    {
+      "versionName": "4.7.33",
+      "versionCode": 50052,
+      "tag": "tangsanguo-4.7.33",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "详情页纵向间距定三档并统一；修复主播放按钮红底深字；首页分区标题合成一个组件",
+      "size": 34119120,
+      "sha256": "5baf207b6e90284560c1df55f1eb23c00a2116016b12ccd7a1ee4f68d182f662",
+      "apk": "santangguo-4.7.33.apk",
+      "source": "santangguo-4.7.33-source.zip"
     }
   ]
 }
