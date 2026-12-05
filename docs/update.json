@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50047,
-  "versionName": "4.7.28",
+  "versionCode": 50048,
+  "versionName": "4.7.29",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "暗夜主题下排行榜/新剧榜/观看统计不再变白页，榜单胶囊可见；发现页删掉与右上角重复的榜单横条；真人剧/AI剧标题整行可点=查看全部；新剧榜与观看统计铺满状态栏",
+  "notes": "只保留纯黑单主题，强调色改正红；换新图标（玄黑+朱红唐）与电视横幅；开场动画改为落印",
   "apk": {
-    "name": "santangguo-4.7.28.apk",
-    "size": 34125160,
-    "sha256": "0c03e37479b2e13b35aa1074802d0a857680dab00a8487f6f92865a9f0df34c4",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
+    "name": "santangguo-4.7.29.apk",
+    "size": 34102742,
+    "sha256": "14f76a10ee2e435e75e4bebb6cac78acceed087aca7fcddf969861bf11d6427b",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.28/santangguo-4.7.28.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk"
     ]
   }
 }
