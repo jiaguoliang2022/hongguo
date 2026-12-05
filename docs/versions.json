@@ -518,6 +518,18 @@
       "sha256": "10228936c566d99068da6c2ba474dd716adcbb4312d7461d0d95972ab72c4305",
       "apk": "santangguo-4.7.45.apk",
       "source": "santangguo-4.7.45-source.zip"
+    },
+    {
+      "versionName": "4.7.50",
+      "versionCode": 50069,
+      "tag": "tangsanguo-4.7.50",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修复切换界面模式后发现页海报放大、播放器胶囊按钮尺寸异常，补 VVC 集 codec 协商与自动跳集",
+      "size": 34095367,
+      "sha256": "b80dbe1af572fa29ad9685e3064ee188af4e6b72df85bb47f703d488c3df0777",
+      "apk": "santangguo-4.7.50.apk",
+      "source": "santangguo-4.7.50-source.zip"
     }
   ]
 }
