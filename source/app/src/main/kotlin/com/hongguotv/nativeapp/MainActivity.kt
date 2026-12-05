@@ -14140,6 +14140,7 @@ class MainActivity : Activity() {
      * 弹幕算到上方黑边上。旧的 videoSize 算法在横屏/竖屏切换或宽高比异常时会把整屏当成画面。
      */
     private fun syncDanmakuBand() {
+        applyFrameScale()
         val view = playerView
         val surface = view?.videoSurfaceView
         if (surface != null && surface.width > 0 && surface.height > 0) {
@@ -14535,12 +14536,40 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 画面模式只交给 PlayerView 的 FIT / FILL；「等比铺满」由我们自己放大画面表面。
+     *
+     * 原因：ZOOM 依赖 AspectRatioFrameLayout 内部对画面子视图做缩放，这套逻辑在
+     * 换成 TextureView + GL 特效链、以及后面加的解码内核之后就不再生效了（表现出来
+     * 就是选了等比铺满仍按原比例播、上下留大黑边）。这里改成不依赖它：
+     * FIT 拿到的是"画面真实大小的矩形"，按它的倍数放大到铺满容器，任何内核都有效。
+     */
     private fun frameResizeMode() =
         when (library.frameMode) {
             VideoFrameMode.FIT -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-            VideoFrameMode.ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            VideoFrameMode.ZOOM -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
             VideoFrameMode.FILL -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
         }
+
+    /** 等比铺满：把已按 FIT 摆好的画面表面按比例放大到盖满容器。 */
+    private fun applyFrameScale() {
+        val pv = playerView ?: return
+        val surface = pv.videoSurfaceView ?: return
+        val size = player?.videoSize
+        val boxW = pv.width.toFloat()
+        val boxH = pv.height.toFloat()
+        if (size == null || size.width <= 0 || size.height <= 0 || boxW <= 0f || boxH <= 0f) return
+        val videoW = size.width * size.pixelWidthHeightRatio
+        val videoH = size.height.toFloat()
+        if (videoW <= 0f || videoH <= 0f) return
+        val fit = minOf(boxW / videoW, boxH / videoH)
+        val cover = maxOf(boxW / videoW, boxH / videoH)
+        val factor = if (library.frameMode == VideoFrameMode.ZOOM) cover / fit else 1f
+        surface.pivotX = surface.width / 2f
+        surface.pivotY = surface.height / 2f
+        surface.scaleX = factor
+        surface.scaleY = factor
+    }
 
     private fun showFramePicker(anchor: TextView, inPlayer: Boolean) {
         tvTools.choose(
@@ -14550,6 +14579,7 @@ class MainActivity : Activity() {
             { index ->
                 library.frameMode = VideoFrameMode.entries[index]
                 playerView?.resizeMode = frameResizeMode()
+                playerView?.post { applyFrameScale() }
                 if (anchor.tag != "playback-settings")
                     anchor.text = (if (inPlayer) "画面 " else "画面模式  ·  ") + library.frameMode.label
             },
