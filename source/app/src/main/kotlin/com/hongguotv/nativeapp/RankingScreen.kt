@@ -32,10 +32,11 @@ internal class RankingScreen(
     private val exit: () -> Unit = {},
 ) : LinearLayout(activity) {
     private val controls = mutableListOf<TextView>()
-    private val paper = Color.rgb(245, 241, 235)
-    private val ink = Color.rgb(28, 26, 23)
-    private val soft = Color.rgb(138, 131, 120)
-    private val hairline = Color.rgb(228, 222, 212)
+    // 颜色一律跟随主题；暗夜主题下这页不再是一张白纸。
+    private val paper get() = TvStyle.background
+    private val ink get() = TvStyle.text
+    private val soft get() = TvStyle.muted
+    private val hairline get() = TvStyle.outline
     private var phoneReady = false
     private lateinit var phoneTabs: LinearLayout
     private lateinit var phoneList: LinearLayout
@@ -149,11 +150,14 @@ internal class RankingScreen(
         }
     }
 
-    private fun phoneCircle(value: String, action: () -> Unit) =
-        label(value, 24f, ink).apply {
-            gravity = Gravity.CENTER
-            background = TvStyle.shape(activity, Color.WHITE, hairline, 22)
+    private fun phoneBack(action: () -> Unit) =
+        ImageView(activity).apply {
+            id = View.generateViewId()
+            setImageDrawable(TvGlyph(30, dp(24), TvStyle.text))
+            scaleType = ImageView.ScaleType.CENTER
+            background = TvStyle.glass(activity, radius = TvStyle.RADIUS_FULL)
             isClickable = true
+            contentDescription = "返回"
             setOnClickListener { action() }
         }
 
@@ -171,8 +175,10 @@ internal class RankingScreen(
                 for (i in -1..1) canvas.drawCircle(cx + i * gap, cy, r, paint)
             }
         }.apply {
-            background = TvStyle.shape(activity, Color.WHITE, hairline, 22)
+            id = View.generateViewId()
+            background = TvStyle.glass(activity, radius = TvStyle.RADIUS_FULL)
             isClickable = true
+            contentDescription = "更多"
             setOnClickListener { action() }
         }
 
@@ -180,7 +186,7 @@ internal class RankingScreen(
         object : View(activity) {
             private val paint =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.rgb(104, 99, 92)
+                    color = TvStyle.muted
                     style = Paint.Style.STROKE
                 }
 
@@ -237,12 +243,7 @@ internal class RankingScreen(
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(8), dp(6), dp(8), dp(6))
-                background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(18).toFloat()
-                        setColor(Color.argb(247, 252, 251, 248))
-                        setStroke(dp(1), Color.argb(34, 28, 26, 23))
-                    }
+                background = TvStyle.shape(activity, TvStyle.surface, TvStyle.outline, TvStyle.RADIUS_L)
             }
         fun entry(text: String, kind: Int, action: () -> Unit) {
             val item = row().apply {
@@ -255,13 +256,13 @@ internal class RankingScreen(
             }
             item.addView(phoneMenuGlyph(kind), params(dp(20), dp(20)))
             item.addView(
-                label(text, 14f, ink).apply { setPadding(dp(8), 0, 0, 0) },
+                label(text, 14f, TvStyle.text).apply { setPadding(dp(8), 0, 0, 0) },
                 params(0, -2).apply { weight = 1f },
             )
             menu.addView(item, params(-1, dp(44)))
         }
         entry("观看统计", 0, openStats)
-        menu.addView(View(activity).apply { setBackgroundColor(Color.argb(24, 28, 26, 23)) }, params(-1, dp(1)))
+        menu.addView(View(activity).apply { setBackgroundColor(TvStyle.outline) }, params(-1, dp(1)))
         entry("设置", 1, openSettings)
         popup.contentView = menu
         popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -277,7 +278,7 @@ internal class RankingScreen(
     private fun buildPhone() {
         setBackgroundColor(paper)
         val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(4)) }
-        header.addView(phoneCircle("<") { exit() }, params(dp(44), dp(44)))
+        header.addView(phoneBack { exit() }, params(dp(44), dp(44)))
         header.addView(label("排行榜", 24f, ink).apply { typeface = TvType.strong }, params(0, -2).apply { weight = 1f; leftMargin = dp(12) })
         lateinit var moreButton: View
         moreButton = phoneDots { showPhoneMenu(moreButton) }
@@ -308,7 +309,7 @@ internal class RankingScreen(
             }
             phoneTabs.addView(tab, params(-2, dp(38)).apply { rightMargin = dp(8) })
         }
-        phoneNotice = label("正在读取榜单…", 12f, soft).apply {
+        phoneNotice = label("正在读取榜单…", 12f, TvStyle.muted).apply {
             setPadding(dp(18), dp(2), dp(18), dp(6))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -340,8 +341,14 @@ internal class RankingScreen(
             val tab = phoneTabs.getChildAt(index) as? TextView ?: return@forEachIndexed
             val selected = state.board == board
             tab.isSelected = selected
-            tab.setTextColor(if (selected) Color.WHITE else ink)
-            tab.background = TvStyle.shape(activity, if (selected) TvStyle.selection else Color.WHITE, hairline, 19)
+            tab.setTextColor(if (selected) TvStyle.onAccent else TvStyle.text)
+            tab.background =
+                TvStyle.shape(
+                    activity,
+                    if (selected) TvStyle.selection else TvStyle.surface,
+                    if (selected) Color.TRANSPARENT else TvStyle.outline,
+                    TvStyle.RADIUS_FULL,
+                )
             tab.text = phoneBoardName(board) + if (state.isRefreshing(board)) " …" else ""
         }
     }
@@ -359,7 +366,7 @@ internal class RankingScreen(
         val all = snapshot?.filtered(state.topic).orEmpty()
         if (all.isEmpty()) {
             phoneList.addView(
-                label(if (snapshot == null) "正在准备榜单，请稍候…" else "本榜暂无作品", 15f, soft).apply {
+                label(if (snapshot == null) "正在准备榜单，请稍候…" else "本榜暂无作品", 15f, TvStyle.muted).apply {
                     setPadding(dp(8), dp(24), dp(8), dp(24))
                 },
             )
@@ -393,9 +400,9 @@ internal class RankingScreen(
         )
         val coverBox = FrameLayout(activity).apply {
             clipToOutline = true
-            background = TvStyle.shape(activity, Color.WHITE, hairline, 8)
+            background = TvStyle.shape(activity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_S)
         }
-        coverBox.addView(label(item.title.take(1), 18f, Color.rgb(190, 110, 50)).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+        coverBox.addView(label(item.title.take(1), 18f, TvStyle.muted).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
         val image = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         if (item.cover.isNotBlank()) cover(image, item.cover)
         coverBox.addView(image, FrameLayout.LayoutParams(-1, -1))
@@ -405,7 +412,7 @@ internal class RankingScreen(
             setPadding(dp(12), dp(2), 0, dp(2))
         }
         info.addView(
-            label(item.title, 16f, ink).apply {
+            label(item.title, 16f, TvStyle.text).apply {
                 typeface = TvType.strong
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -415,7 +422,7 @@ internal class RankingScreen(
         if (tags.isNotBlank()) info.addView(label(tags, 11f, soft).apply { setPadding(0, dp(4), 0, 0); maxLines = 1 })
         val heat = item.id.let { state.snapshots[state.board]?.ranking?.positions?.get(it)?.heat }.orEmpty()
         info.addView(
-            label(heat.ifBlank { item.badge.ifBlank { "红果短剧" } }, 13f, Color.rgb(190, 136, 47)).apply {
+            label(heat.ifBlank { item.badge.ifBlank { "红果短剧" } }, 13f, TvStyle.accent).apply {
                 setPadding(0, dp(7), 0, 0)
             },
         )

@@ -940,6 +940,15 @@ class MainActivity : Activity() {
         return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
     }
 
+    /** 全屏弹层铺到状态栏后面时，内容自己要空出的顶部高度（状态栏 + 挖孔取大者）。 */
+    private fun overlayTopInset(): Int {
+        val windowTop =
+            ViewCompat.getRootWindowInsets(root)
+                ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                ?.top ?: 0
+        return maxOf(statusBarInset(), windowTop)
+    }
+
     /** 页面重建前先把当前画面盖住，避免清空列表到新海报解码之间露出一帧纯黑。 */
     private fun holdFrameForRebuild() {
         if (screen != "catalog" || root.width <= 0 || root.height <= 0) return
@@ -3590,7 +3599,6 @@ class MainActivity : Activity() {
 
         val items = catalog.filterNot { it.id in library.hidden() }
         if (items.isEmpty()) {
-            phoneRankStrip(list)
             if (loading) list.addView(phoneSkeletonRow(2), lp(-1, -2).apply { topMargin = dp(14) })
             phoneLoadGenres()
             phoneRenderGenres(list)
@@ -3600,7 +3608,6 @@ class MainActivity : Activity() {
         }
 
         phoneBanner(list, items)
-        phoneRankStrip(list)
         phoneRenderGenres(list)
 
         val allHeader =
@@ -3634,49 +3641,6 @@ class MainActivity : Activity() {
         if (focusNav) nav[0].requestFocus()
         else firstCards.firstOrNull()?.takeIf { catalogFocus.isBlank() }?.requestFocus()
         scroll.post { scrollPositions[catalogPageKey]?.let { scroll.scrollTo(0, it) } }
-    }
-
-    /** 榜单横条：点击直接进排行榜对应榜单。 */
-    private fun phoneRankStrip(parent: LinearLayout) {
-        val wrap =
-            row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16), dp(12), dp(16), dp(2))
-            }
-        val boards =
-            listOf(
-                RankBoard.ALL to "热播榜",
-                RankBoard.REAL to "真人榜",
-                RankBoard.COMIC to "漫剧榜",
-                RankBoard.NEW to "新剧榜",
-                RankBoard.AI to "AI 榜",
-            )
-        boards.forEach { (board, label) ->
-            wrap.addView(
-                text(label, 12.5f).apply {
-                    setPadding(dp(14), dp(9), dp(14), dp(9))
-                    val lead = board == RankBoard.ALL
-                    background =
-                        TvStyle.shape(
-                            this@MainActivity,
-                            if (lead) TvStyle.accent else TvStyle.surface,
-                            radius = TvStyle.RADIUS_FULL,
-                        )
-                    if (lead) setTextColor(TvStyle.onAccent)
-                    isClickable = true
-                    contentDescription = "打开$label"
-                    setOnClickListener {
-                        rankBrowser.board = board
-                        rankBrowser.topic = ""
-                        rankBrowser.page = 1
-                        rankBrowser.selectedId = ""
-                        switchTab(2)
-                    }
-                },
-                lp(-2, -2).apply { rightMargin = dp(8) },
-            )
-        }
-        parent.addView(wrap, lp(-1, -2))
     }
 
     /** 加载中的占位：先把海报框和标题条的位置占住，图片回来就原地替换，页面不会先空一块再跳。 */
@@ -3743,7 +3707,14 @@ class MainActivity : Activity() {
     }
 
     private fun phoneGenreSectionTitle(genre: String, label: String): View {
-        val header = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(18), dp(16), dp(8)) }
+        val header = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(18), dp(16), dp(8))
+            // 标题这一整行就是入口：点「真人剧」三个字等同「查看全部」，不再逼用户去够右边小字。
+            isClickable = true
+            contentDescription = "查看全部$label"
+            setOnClickListener { openPhoneGenre(genre) }
+        }
         header.addView(
             View(this).apply {
                 background = TvStyle.shape(this@MainActivity, TvStyle.accent, radius = 2)
@@ -3753,10 +3724,9 @@ class MainActivity : Activity() {
         header.addView(text(label, 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
         header.addView(
             text("查看全部 ›", 11.5f, muted).apply {
-                isClickable = true
+                isClickable = false
                 setPadding(dp(10), dp(6), 0, dp(6))
-                contentDescription = "查看全部$label，可无限下滑"
-                setOnClickListener { openPhoneGenre(genre) }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
         )
         return header
@@ -8442,39 +8412,37 @@ class MainActivity : Activity() {
 
     /** 排行榜右上角「观看统计」：浅色全屏页，展示本机累计时长与最近观看。 */
     private fun showPhoneViewingStats() {
-        val ink = Color.rgb(28, 26, 23)
-        val soft = Color.rgb(104, 99, 92)
+        val ink = TvStyle.text
+        val soft = TvStyle.muted
         val dialog = Dialog(this)
-        val root = column()
-        root.background =
-            GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.rgb(233, 218, 204),
-                    Color.rgb(240, 229, 223),
-                    Color.rgb(232, 221, 216),
-                ),
-            )
+        val root = column().apply {
+            setBackgroundColor(TvStyle.background)
+            setPadding(0, overlayTopInset(), 0, 0)
+        }
         dialog.setContentView(root)
         dialog.window?.apply {
             setLayout(-1, -1)
             setGravity(Gravity.TOP)
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            statusBarColor = Color.rgb(233, 218, 204)
-            navigationBarColor = Color.rgb(232, 221, 216)
+            setBackgroundDrawable(ColorDrawable(TvStyle.background))
+            // 铺到状态栏后面：否则顶部会露出上一页的海报一条，看着像没铺满。
+            WindowCompat.setDecorFitsSystemWindows(this, false)
+            statusBarColor = TvStyle.background
+            navigationBarColor = TvStyle.background
             addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             WindowInsetsControllerCompat(this, decorView).apply {
-                isAppearanceLightStatusBars = true
-                isAppearanceLightNavigationBars = true
+                isAppearanceLightStatusBars = TvStyle.isLight
+                isAppearanceLightNavigationBars = TvStyle.isLight
             }
             setDimAmount(0f)
         }
 
-        val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(6)) }
+        val header = row().apply { setPadding(dp(16), dp(6), dp(16), dp(6)) }
         header.addView(
-            text("<", 24f, ink).apply {
-                gravity = Gravity.CENTER
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, Color.argb(30, 28, 26, 23), 22)
+            ImageView(this).apply {
+                setImageDrawable(TvGlyph(30, dp(24), TvStyle.text))
+                scaleType = ImageView.ScaleType.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
+                contentDescription = "返回"
                 isClickable = true
                 setOnClickListener { dialog.dismiss() }
             },
@@ -8493,7 +8461,7 @@ class MainActivity : Activity() {
             object : View(this@MainActivity) {
                 private val paint =
                     Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.rgb(96, 91, 84)
+                        color = TvStyle.muted
                         style = Paint.Style.STROKE
                     }
 
@@ -8578,10 +8546,7 @@ class MainActivity : Activity() {
             column().apply {
                 setPadding(dp(18), dp(18), dp(18), dp(18))
                 background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(18).toFloat()
-                        setColor(Color.argb(230, 255, 255, 255))
-                    }
+                    TvStyle.shape(this@MainActivity, TvStyle.surface, TvStyle.outline, TvStyle.RADIUS_L)
             }
         summary.addView(text("累计观看", 12f, soft))
         summary.addView(
@@ -8604,10 +8569,7 @@ class MainActivity : Activity() {
             val line = row().apply {
                 setPadding(0, dp(11), 0, dp(11))
                 background =
-                    GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(Color.argb(210, 255, 255, 255))
-                    }
+                    TvStyle.shape(this@MainActivity, TvStyle.surface, TvStyle.outline, TvStyle.RADIUS_M)
             }
             val cover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             if (record.series.cover.isNotBlank()) loadCover(cover, record.series.cover)
@@ -8641,32 +8603,39 @@ class MainActivity : Activity() {
 
     /** 手机「追剧日历」：官方新剧榜的日历/推荐双视图，不再复用排行榜网格。 */
     private fun showNewDramaCalendar() {
-        val paper = Color.rgb(245, 241, 235)
-        val ink = Color.rgb(28, 26, 23)
-        val soft = Color.rgb(138, 131, 120)
-        val line = Color.rgb(228, 222, 212)
+        val paper = TvStyle.background
+        val ink = TvStyle.text
+        val soft = TvStyle.muted
+        val line = TvStyle.outline
         val dialog = Dialog(this)
-        val root = column().apply { setBackgroundColor(paper) }
+        val root = column().apply {
+            setBackgroundColor(paper)
+            setPadding(0, overlayTopInset(), 0, 0)
+        }
         dialog.setContentView(root)
         dialog.window?.apply {
             setLayout(-1, -1)
             setGravity(Gravity.TOP)
             setBackgroundDrawable(ColorDrawable(paper))
+            // 铺到状态栏后面，顶部不再露出上一页海报。
+            WindowCompat.setDecorFitsSystemWindows(this, false)
             statusBarColor = paper
             navigationBarColor = paper
             addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             WindowInsetsControllerCompat(this, decorView).apply {
-                isAppearanceLightStatusBars = true
-                isAppearanceLightNavigationBars = true
+                isAppearanceLightStatusBars = TvStyle.isLight
+                isAppearanceLightNavigationBars = TvStyle.isLight
             }
             setDimAmount(0f)
         }
 
-        val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(6)) }
+        val header = row().apply { setPadding(dp(16), dp(6), dp(16), dp(6)) }
         header.addView(
-            text("‹", 28f, ink).apply {
-                gravity = Gravity.CENTER
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, line, 22)
+            ImageView(this).apply {
+                setImageDrawable(TvGlyph(30, dp(24), TvStyle.text))
+                scaleType = ImageView.ScaleType.CENTER
+                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
+                contentDescription = "返回"
                 isClickable = true
                 setOnClickListener { dialog.dismiss() }
             },
@@ -8692,7 +8661,7 @@ class MainActivity : Activity() {
                     for (i in -1..1) canvas.drawCircle(cx + i * gap, cy, r, paint)
                 }
             }.apply {
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, line, 22)
+                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
                 contentDescription = "更多"
                 isClickable = true
                 setOnClickListener {
@@ -8710,7 +8679,7 @@ class MainActivity : Activity() {
 
         val segment = row().apply {
             setPadding(dp(2), dp(2), dp(2), dp(2))
-            background = TvStyle.shape(this@MainActivity, Color.rgb(232, 226, 216), radius = TvStyle.RADIUS_FULL)
+            background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_FULL)
         }
         val calendarTab = text("上新日历", 14f, ink).apply { gravity = Gravity.CENTER; isClickable = true }
         val recommendTab = text("新剧推荐", 14f, ink).apply { gravity = Gravity.CENTER; isClickable = true }
@@ -8742,12 +8711,12 @@ class MainActivity : Activity() {
         }
 
         fun paintSegment() {
-            val selected = TvStyle.shape(this@MainActivity, Color.WHITE, line, 19)
-            val plain = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 19)
+            val selected = TvStyle.shape(this@MainActivity, TvStyle.selection, radius = TvStyle.RADIUS_FULL)
+            val plain = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = TvStyle.RADIUS_FULL)
             calendarTab.background = if (mode == 0) selected else plain
             recommendTab.background = if (mode == 1) selected else plain
-            calendarTab.setTextColor(if (mode == 0) ink else soft)
-            recommendTab.setTextColor(if (mode == 1) ink else soft)
+            calendarTab.setTextColor(if (mode == 0) TvStyle.onAccent else soft)
+            recommendTab.setTextColor(if (mode == 1) TvStyle.onAccent else soft)
             calendarTab.setTypeface(null, if (mode == 0) Typeface.BOLD else Typeface.NORMAL)
             recommendTab.setTypeface(null, if (mode == 1) Typeface.BOLD else Typeface.NORMAL)
         }
@@ -8755,13 +8724,13 @@ class MainActivity : Activity() {
         fun cardRow(item: Series): View {
             val card = row().apply {
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = 16)
+                background = TvStyle.shape(this@MainActivity, TvStyle.surface, TvStyle.outline, TvStyle.RADIUS_L)
                 isClickable = true
                 setOnClickListener { open(item) }
             }
             val coverBox = FrameLayout(this).apply {
                 clipToOutline = true
-                background = TvStyle.shape(this@MainActivity, Color.rgb(236, 231, 223), radius = TvStyle.RADIUS_S)
+                background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_S)
             }
             coverBox.addView(text(item.title.take(1), 16f, accent).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
             val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -8781,7 +8750,7 @@ class MainActivity : Activity() {
                 val tagRow = row().apply { setPadding(0, dp(6), 0, 0) }
                 tags.forEach { tag ->
                     tagRow.addView(text(tag, 10f, soft).apply {
-                        background = TvStyle.shape(this@MainActivity, Color.rgb(240, 235, 227), radius = TvStyle.RADIUS_S)
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = TvStyle.RADIUS_S)
                         setPadding(dp(8), dp(2), dp(8), dp(2))
                     }, lp(-2, dp(20)).apply { rightMargin = dp(5) })
                 }
@@ -8803,10 +8772,10 @@ class MainActivity : Activity() {
                 lp(0, -2).apply { weight = 1f },
             )
             footer.addView(
-                text("▶ 观看", 12f, Color.WHITE).apply {
+                text("▶ 观看", 12f, TvStyle.onAccent).apply {
                     contentDescription = "观看"
                     gravity = Gravity.CENTER
-                    background = TvStyle.shape(this@MainActivity, Color.rgb(21, 19, 17), radius = 14)
+                    background = TvStyle.shape(this@MainActivity, TvStyle.selection, radius = TvStyle.RADIUS_FULL)
                     isClickable = true
                     setOnClickListener { open(item) }
                 },
@@ -8833,11 +8802,11 @@ class MainActivity : Activity() {
                     isSelected = offset == picked
                     background = TvStyle.shape(
                         this@MainActivity,
-                        if (isSelected) Color.rgb(24, 22, 20) else Color.WHITE,
-                        line,
-                        17,
+                        if (isSelected) TvStyle.selection else TvStyle.surface,
+                        if (isSelected) Color.TRANSPARENT else line,
+                        TvStyle.RADIUS_L,
                     )
-                    setTextColor(if (isSelected) Color.WHITE else ink)
+                    setTextColor(if (isSelected) TvStyle.onAccent else ink)
                     isClickable = true
                     setOnClickListener {
                         picked = offset
@@ -8899,7 +8868,7 @@ class MainActivity : Activity() {
                     }
                     val coverBox = FrameLayout(this).apply {
                         clipToOutline = true
-                        background = TvStyle.shape(this@MainActivity, Color.rgb(236, 231, 223), radius = 10)
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_S)
                     }
                     coverBox.addView(text(item.title.take(1), 18f, accent).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
                     val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
