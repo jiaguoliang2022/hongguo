@@ -80,13 +80,8 @@ internal fun Activity.downloadRoot(): FrameLayout {
     return root
 }
 
-/** 系统深/浅色切换时，下载相关 Activity 也跟随重建，避免留下旧主题控件。 */
-internal fun Activity.downloadThemeChanged(): Boolean {
-    if (!TvStyle.followsSystem) return false
-    val before = TvStyle.current.id
-    TvStyle.load(this)
-    return before != TvStyle.current.id
-}
+/** 纯黑单主题后不再有明暗切换，保留函数让调用点不必逐个改。 */
+internal fun Activity.downloadThemeChanged(): Boolean = false
 
 internal fun Activity.downloadHeader(title: String, onBack: () -> Unit): LinearLayout {
     val bar = LinearLayout(this).apply {

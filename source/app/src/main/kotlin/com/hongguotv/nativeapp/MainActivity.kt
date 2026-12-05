@@ -1486,8 +1486,10 @@ class MainActivity : Activity() {
      * 总时长压到 ~0.9 秒，不挡首屏渲染（首屏在它下面照常加载）。
      */
     private fun installSplash() {
+        // 开场：玄黑一整块铺满 → 朱红「唐」按下来 → 一道红线向两侧拉开 → 名称与副标浮起 → 整块淡出。
+        // 全程不出现第二次转场，用户看到的是一次"落印"，而不是"加载页跳到首页"。
         val veil = FrameLayout(this).apply {
-            background = TvVisual.backdrop(this@MainActivity)
+            setBackgroundColor(TvStyle.background)
             isClickable = true
             isFocusable = true
             elevation = dp(24).toFloat()
@@ -1501,50 +1503,71 @@ class MainActivity : Activity() {
                 setImageResource(R.mipmap.ic_launcher)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 alpha = 0f
-                scaleX = .84f
-                scaleY = .84f
+                scaleX = 1.22f
+                scaleY = 1.22f
             }
-        stack.addView(logo, lp(dp(78), dp(78)))
+        stack.addView(logo, lp(dp(84), dp(84)))
+        // 印章落下后从中间往两边拉开的红线，长度 64dp，1.5dp 粗。
+        val rule =
+            View(this).apply {
+                setBackgroundColor(TvStyle.accent)
+                alpha = 0f
+            }
+        stack.addView(rule, lp(0, dp(2)).apply { topMargin = dp(18) })
         val name =
-            text("唐三果", 26f).apply {
+            text("唐三果", 27f, TvStyle.text).apply {
                 typeface = TvType.strong
                 gravity = Gravity.CENTER
-                letterSpacing = .06f
+                letterSpacing = .18f
                 alpha = 0f
-                translationY = dp(10).toFloat()
+                translationY = dp(12).toFloat()
             }
-        stack.addView(name, lp(-1, -2).apply { topMargin = dp(14) })
+        stack.addView(name, lp(-1, -2).apply { topMargin = dp(18) })
         val slogan =
-            text("短剧 · 一口气刷完", 11.5f, muted).apply {
+            text("短剧 · 一口气刷完", 11.5f, TvStyle.muted).apply {
                 gravity = Gravity.CENTER
-                letterSpacing = .08f
+                letterSpacing = .14f
                 alpha = 0f
             }
-        stack.addView(slogan, lp(-1, -2).apply { topMargin = dp(7) })
+        stack.addView(slogan, lp(-1, -2).apply { topMargin = dp(8) })
         veil.addView(stack, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
         contentHost.addView(veil, FrameLayout.LayoutParams(-1, -1))
 
+        // 落印：从略大缩到原尺寸，260ms，收得干脆不带弹跳（弹跳会显得廉价）。
         logo
             .animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(420)
-            .setInterpolator(android.view.animation.OvershootInterpolator(1.6f))
+            .setDuration(260)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(2.2f))
             .start()
-        name.animate().alpha(1f).translationY(0f).setStartDelay(140).setDuration(320).start()
-        slogan.animate().alpha(1f).setStartDelay(260).setDuration(300).start()
+        rule.post {
+            val full = dp(64)
+            rule.layoutParams = (rule.layoutParams as LinearLayout.LayoutParams).apply { width = full }
+            rule.alpha = 0f
+            rule.scaleX = 0f
+            rule.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .setStartDelay(190)
+                .setDuration(360)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
+                .start()
+        }
+        name.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(340).start()
+        slogan.animate().alpha(1f).setStartDelay(430).setDuration(300).start()
         veil.postDelayed(
             {
                 if (isDestroyed || veil.parent == null) return@postDelayed
                 veil
                     .animate()
                     .alpha(0f)
-                    .setDuration(260)
+                    .setDuration(300)
                     .withEndAction { contentHost.removeView(veil) }
                     .start()
             },
-            900,
+            1150,
         )
     }
 
@@ -7113,24 +7136,6 @@ class MainActivity : Activity() {
                             catalogShell = null
                             recreate()
                         }, selected = library.displayMode.ordinal)
-                    }
-                    section("主题")
-                    lateinit var theme: TextView
-                    fun themeStateLabel() =
-                        if (TvStyle.followsSystem) "跟随系统 · ${TvStyle.current.label}"
-                        else TvStyle.current.label
-                    theme = setting("界面主题  ·  ${themeStateLabel()}") {
-                        val choices = listOf("跟随系统", "纯黑", "米黄")
-                        tvTools.choose("界面主题", choices, theme, { choice ->
-                            if (choice == 0) TvStyle.followSystem(this)
-                            else TvStyle.select(this, TvStyle.themes[choice - 1])
-                            applySystemBars()
-                            catalogShell = null
-                            // 主题色是对象里的全局状态，已有 View 不会自动换色；整页重建一次，
-                            // 避免浅色主题下旧页面的白字/深底继续残留。
-                            recreate()
-                        }, selected = if (TvStyle.followsSystem) 0
-                        else TvStyle.themes.indexOf(TvStyle.current) + 1)
                     }
                     section("界面缩放与排列")
                     lateinit var uiSize: TextView
@@ -16226,7 +16231,7 @@ class MainActivity : Activity() {
         // 系统深/浅色切换时 Activity 因 configChanges 不会重建；这里主动重建一次，
         // 保证底栏、详情、设置、弹层所有控件同时换色。
         val themeBefore = TvStyle.current.id
-        if (TvStyle.followsSystem) TvStyle.load(this)
+        TvStyle.load(this)
         if (themeBefore != TvStyle.current.id) {
             applySystemBars()
             catalogShell = null

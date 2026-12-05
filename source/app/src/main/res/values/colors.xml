@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 图标底色：与主题 background 同一个玄黑，桌面图标和 App 内是同一块黑。 -->
+    <color name="ic_launcher_background">#12100F</color>
+</resources>

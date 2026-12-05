@@ -2,8 +2,8 @@
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#FF7844</item>
-        <item name="android:windowBackground">#202B3B</item>
+        <item name="android:colorAccent">#FF3B30</item>
+        <item name="android:windowBackground">#12100F</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:alertDialogTheme">@style/TvDialogTheme</item>
         <!-- 自定义 Dialog(activity) 也必须走深色弹窗主题，否则会掉回系统浅色白底。 -->
@@ -20,15 +20,15 @@
     </style>
 
     <style name="TvDialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#FF7844</item>
+        <item name="android:colorAccent">#FF3B30</item>
         <item name="android:windowBackground">@drawable/tv_dialog_surface</item>
-        <item name="android:textColorPrimary">#F2F4F8</item>
-        <item name="android:textColorSecondary">#C0CCDE</item>
+        <item name="android:textColorPrimary">#F5F1EC</item>
+        <item name="android:textColorSecondary">#B8AFA6</item>
         <item name="android:backgroundDimAmount">0.6</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorBackground">#202B3B</item>
-        <item name="android:colorForeground">#F2F4F8</item>
+        <item name="android:colorBackground">#12100F</item>
+        <item name="android:colorForeground">#F5F1EC</item>
     </style>
 
     <style name="DanmakuDrawerAnimation">

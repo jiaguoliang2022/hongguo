@@ -17,39 +17,19 @@ object TvStyle {
         colors.map { Color.parseColor(it) }.let {
             Palette(id, label, it[0], it[1], it[2], it[3], it[4], it[5], it[6])
         }
-    // 只保留两套：暗夜玻璃 + 米黄日间。暗夜色板取自原版规格：暖黑底 + 卡面 + 珊瑚橙。
-    val themes = listOf(
-        palette("night", "暗夜玻璃", "#12100F", "#1A1715", "#241F1C", "#FF6A4A", "#F5F1EC", "#A39A92", "#1CFFFFFF"),
-        palette("cream", "米黄", "#F5EFE2", "#FFFDF8", "#EADFCA", "#A94D2C", "#2B2118", "#6D5F4E", "#22000000"),
+    // 纯黑单主题：全 App 只有这一套色板。取消跟随系统、取消米黄浅色，
+    // 免得两套色互相串（暗夜页里冒出白底白字就是这么来的）。
+    // 强调色用正红：珊瑚橙在黑底上偏粉，#E60012 又压不住纯黑，取中间那一档。
+    val current: Palette = palette(
+        "night", "纯黑",
+        "#12100F", "#1A1715", "#241F1C", "#FF3B30", "#F5F1EC", "#B8AFA6", "#29FFFFFF",
     )
     private const val PREF = "appearance"
     private const val MODE_KEY = "themeMode"
-    private const val MODE_AUTO = "auto"
-    var current: Palette = themes.first()
-        private set
-    var followsSystem: Boolean = true
-        private set
-    private fun systemLight(context: Context): Boolean =
-        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_NO
+    /** 旧版本存过 dark/cream/auto 的主题偏好，启动时清掉，避免残留值被别处读到。 */
     fun load(context: Context) {
-        val mode = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(MODE_KEY, "night").orEmpty()
-        followsSystem = mode == MODE_AUTO || mode.isBlank()
-        current = when (mode) {
-            "night" -> themes[0]
-            "cream" -> themes[1]
-            else -> if (systemLight(context)) themes[1] else themes[0]
-        }
-    }
-    fun select(context: Context, palette: Palette) {
-        current = palette
-        followsSystem = false
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(MODE_KEY, palette.id).apply()
-    }
-    fun followSystem(context: Context) {
-        followsSystem = true
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(MODE_KEY, MODE_AUTO).apply()
-        load(context)
+        val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        if (prefs.contains(MODE_KEY)) prefs.edit().remove(MODE_KEY).apply()
     }
     val background get() = current.background
     val surface get() = current.surface
@@ -65,17 +45,15 @@ object TvStyle {
             (Color.green(accent) * .92f).toInt(),
             (Color.blue(accent) * .92f).toInt(),
         )
-    /** 深色主题的白色半透明控件底；浅色主题换成淡墨色，避免按钮在米黄背景上消失。 */
-    fun tint(alpha: Int): Int =
-        if (isLight) Color.argb((alpha * .55f).toInt().coerceAtLeast(8), 60, 45, 28)
-        else Color.argb(alpha, 255, 255, 255)
+    /** 半透明控件底：深色底上一律用白。 */
+    fun tint(alpha: Int): Int = Color.argb(alpha, 255, 255, 255)
 
     /** 主色上的文字/图标，统一白色。 */
     val onAccent: Int get() = Color.WHITE
-    /** 选中胶囊/集数底色：暗夜玻璃用珊瑚橙，米黄保留原鲜红，避免两套色板串色。 */
-    val selection: Int
-        get() = if (current.id == "night") accent else Color.parseColor("#E60012")
-    val isLight: Boolean get() = Color.luminance(background) > .55f
+    /** 选中胶囊/集数底色：全站只用强调色。 */
+    val selection: Int get() = accent
+    /** 现在只有纯黑一套，保留这个常量让旧调用点不必逐个改判断。 */
+    val isLight: Boolean get() = false
 
     const val RADIUS_S = 8
     const val RADIUS_M = 12
