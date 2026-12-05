@@ -3390,6 +3390,38 @@ class MainActivity : Activity() {
 
     private val phoneGenreRows = mutableMapOf<String, List<Series>>()
     private val phoneGenreLoading = mutableSetOf<String>()
+
+    /** 已经从网络拉到过的分类。缓存铺完之后仍要靠它判断"要不要再去拉一次"。 */
+    private val phoneGenreFresh = mutableSetOf<String>()
+
+    /** 发现页专用并发通道：不走全局单飞 work()，免得和首页请求互相取消。 */
+    private val homeIo =
+        java.util.concurrent.Executors.newFixedThreadPool(4) { runnable ->
+            Thread(runnable, "tangsanguo-home").apply { isDaemon = true }
+        }
+
+    private val genrePrefs by lazy { getSharedPreferences("native-genre-cache-v1", MODE_PRIVATE) }
+
+    /** 分类首屏快照：冷启动先把上次的 12 张卡铺出来，网络回来再覆盖。 */
+    private fun genreSnapshot(genre: String): List<Series>? =
+        runCatching {
+                CatalogSnapshot.decode(
+                    genrePrefs.getString("g-" + genre, null).orEmpty(),
+                    System.currentTimeMillis(),
+                )
+                    ?.items
+            }
+            .getOrNull()
+
+    private fun genreSnapshotSave(genre: String, items: List<Series>) {
+        if (items.isEmpty()) return
+        runCatching {
+            genrePrefs
+                .edit()
+                .putString("g-" + genre, CatalogSnapshot.encode(items.take(12), false, System.currentTimeMillis()))
+                .apply()
+        }
+    }
     private var phoneHomeLoading = false
     private var phoneHomeHasMore = false
 
@@ -3511,6 +3543,9 @@ class MainActivity : Activity() {
     private fun phoneRenderGenres(list: LinearLayout) {
         phoneLoadGenres()
         phoneGenres.forEach { (genre, label) ->
+            if (!phoneGenreRows.containsKey(genre) && genre !in phoneGenreLoading) {
+                genreSnapshot(genre)?.takeIf { it.isNotEmpty() }?.let { phoneGenreRows[genre] = it }
+            }
             list.addView(phoneGenreSectionTitle(genre, label), lp(-1, -2))
             val rows = phoneGenreRows[genre]
             when {
@@ -3544,32 +3579,40 @@ class MainActivity : Activity() {
         switchTab(1)
     }
 
-    /** 并行不值得：三个分类一次请求顺序拉完，失败的下次进页再试。 */
+    /**
+     * 三个分类各自并发去拉，谁先回来谁先落库；缓存已经铺过的分类只在第一次刷新时补拉一次。
+     * 走 homeIo 而不是 work()：work() 是全局单飞，会把首页请求顶掉。
+     */
     private fun phoneLoadGenres() {
-        if (phoneGenreLoading.isNotEmpty()) return
-        val missing = phoneGenres.map { it.first }.filter { !phoneGenreRows.containsKey(it) }
-        if (missing.isEmpty()) return
-        missing.forEach { phoneGenreLoading.add(it) }
-        work(
-            {
-                missing.map { genre ->
-                    val page =
-                        runCatching {
-                                repository.filteredDiscovery(DiscoverySelection(mapOf("genre" to genre)), null)
-                            }
-                            .getOrNull()
-                    Pair(genre, Pair(page?.items.orEmpty().take(12), page != null))
-                }
-            },
-            { result ->
+        val pending =
+            phoneGenres
+                .map { it.first }
+                .filter { it !in phoneGenreFresh && it !in phoneGenreLoading }
+        if (pending.isEmpty()) return
+        phoneGenreLoading.addAll(pending)
+        val left = java.util.concurrent.atomic.AtomicInteger(pending.size)
+        pending.forEach { genre ->
+            homeIo.execute {
+                val page =
+                    runCatching {
+                            repository.filteredDiscovery(DiscoverySelection(mapOf("genre" to genre)), null)
+                        }
+                        .getOrNull()
                 main.post {
-                    phoneGenreLoading.clear()
-                    result.filter { it.second.second }.forEach { phoneGenreRows[it.first] = it.second.first }
-                    if (tab == 0 && foreground && screen == "catalog") showCatalog()
+                    if (isDestroyed) return@post
+                    phoneGenreLoading.remove(genre)
+                    if (page != null) {
+                        val rows = page.items.take(12)
+                        phoneGenreRows[genre] = rows
+                        phoneGenreFresh.add(genre)
+                        genreSnapshotSave(genre, rows)
+                    }
+                    if (left.decrementAndGet() == 0 && tab == 0 && foreground && screen == "catalog") {
+                        showCatalog()
+                    }
                 }
-            },
-            { main.post { phoneGenreLoading.clear() } },
-        )
+            }
+        }
     }
 
     /** 推荐流续页：成功后直接追加到当前列表底部，不重建整页。 */
@@ -3577,25 +3620,23 @@ class MainActivity : Activity() {
         if (phoneHomeLoading || !phoneHomeHasMore) return
         phoneHomeLoading = true
         val next = page + 1
-        work(
-            { repository.home(next, ContentType.SHORT) },
-            { result ->
-                main.post {
-                    phoneHomeLoading = false
-                    if (result.items.isEmpty()) {
-                        phoneHomeHasMore = false
-                        return@post
-                    }
-                    page = next
-                    catalog = (catalog + result.items).distinctBy { it.id }
-                    hasMore = result.hasMore
-                    phoneHomeHasMore = result.hasMore
-                    val fresh = result.items.filterNot { it.id in library.hidden() }
-                    if (fresh.isEmpty()) phoneLoadMoreHome(list) else phoneAppendCards(list, fresh)
+        homeIo.execute {
+            val result = runCatching { repository.home(next, ContentType.SHORT) }.getOrNull()
+            main.post {
+                phoneHomeLoading = false
+                if (isDestroyed || result == null) return@post
+                if (result.items.isEmpty()) {
+                    phoneHomeHasMore = false
+                    return@post
                 }
-            },
-            { main.post { phoneHomeLoading = false } },
-        )
+                page = next
+                catalog = (catalog + result.items).distinctBy { it.id }
+                hasMore = result.hasMore
+                phoneHomeHasMore = result.hasMore
+                val fresh = result.items.filterNot { it.id in library.hidden() }
+                if (fresh.isEmpty()) phoneLoadMoreHome(list) else phoneAppendCards(list, fresh)
+            }
+        }
     }
 
     /** 按手机列数铺一批剧卡，返回第一张卡用于焦点。 */

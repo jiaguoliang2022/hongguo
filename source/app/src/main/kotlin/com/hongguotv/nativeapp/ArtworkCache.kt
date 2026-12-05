@@ -22,7 +22,7 @@ class ArtworkCache(private val directory: File) {
                     !f.isFile ||
                         f.length() !in 1..4 * 1024 * 1024 ||
                         System.currentTimeMillis() - f.lastModified() !in
-                            0..7 * 24 * 60 * 60 * 1000L
+                            0..30 * 24 * 60 * 60 * 1000L
                 )
                     null
                 else f.readBytes()
