@@ -374,6 +374,18 @@
       "sha256": "5baf207b6e90284560c1df55f1eb23c00a2116016b12ccd7a1ee4f68d182f662",
       "apk": "santangguo-4.7.33.apk",
       "source": "santangguo-4.7.33-source.zip"
+    },
+    {
+      "versionName": "4.7.34",
+      "versionCode": 50053,
+      "tag": "tangsanguo-4.7.34",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "Banner标题左对齐去掉金色；小智入口去掉绿色；排行榜行只留前三红并加分隔线",
+      "size": 34119135,
+      "sha256": "8009676371f0aa4146120438a8ccd31f3ba3ae43a3d81d9593852d1e55bb5f93",
+      "apk": "santangguo-4.7.34.apk",
+      "source": "santangguo-4.7.34-source.zip"
     }
   ]
 }

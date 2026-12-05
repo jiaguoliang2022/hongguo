@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50052,
-  "versionName": "4.7.33",
+  "versionCode": 50053,
+  "versionName": "4.7.34",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "详情页纵向间距定三档并统一；修复主播放按钮红底深字；首页分区标题合成一个组件",
+  "notes": "Banner标题左对齐去掉金色；小智入口去掉绿色；排行榜行只留前三红并加分隔线",
   "apk": {
-    "name": "santangguo-4.7.33.apk",
-    "size": 34119120,
-    "sha256": "5baf207b6e90284560c1df55f1eb23c00a2116016b12ccd7a1ee4f68d182f662",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.33/santangguo-4.7.33.apk",
+    "name": "santangguo-4.7.34.apk",
+    "size": 34119135,
+    "sha256": "8009676371f0aa4146120438a8ccd31f3ba3ae43a3d81d9593852d1e55bb5f93",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.34/santangguo-4.7.34.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.33/santangguo-4.7.33.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.34/santangguo-4.7.34.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.33/santangguo-4.7.33.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.33/santangguo-4.7.33.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.33/santangguo-4.7.33.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.34/santangguo-4.7.34.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.34/santangguo-4.7.34.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.34/santangguo-4.7.34.apk"
     ]
   }
 }
