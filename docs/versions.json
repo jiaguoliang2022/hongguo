@@ -506,6 +506,18 @@
       "sha256": "578245273c43b572fea3c28b319704dd53590443d79764704e8aa1a4a2826c66",
       "apk": "santangguo-4.7.44.apk",
       "source": "santangguo-4.7.44-source.zip"
+    },
+    {
+      "versionName": "4.7.45",
+      "versionCode": 50064,
+      "tag": "tangsanguo-4.7.45",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修正播放器齿轮入口，画面模式可在播放中切换",
+      "size": 34095371,
+      "sha256": "10228936c566d99068da6c2ba474dd716adcbb4312d7461d0d95972ab72c4305",
+      "apk": "santangguo-4.7.45.apk",
+      "source": "santangguo-4.7.45-source.zip"
     }
   ]
 }
