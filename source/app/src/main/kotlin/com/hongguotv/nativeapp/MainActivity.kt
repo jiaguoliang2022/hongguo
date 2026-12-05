@@ -1145,10 +1145,13 @@ class MainActivity : Activity() {
         tvTools = TvTools(this)
         deviceConsole = DeviceConsole(this, library, tvTools)
         root = FrameLayout(this).apply { background = TvVisual.backdrop(this@MainActivity) }
+        // 系统窗口底色默认写死深色，浅色主题下每次换页都会闪一帧黑；改成跟当前主题一致。
+        window.setBackgroundDrawable(TvVisual.backdrop(this))
         contentHost = FrameLayout(this)
         contentHost.setBackgroundColor(TvStyle.background)
         contentHost.addView(root, FrameLayout.LayoutParams(-1, -1))
         setContentView(contentHost)
+        installSplash()
         contentHost.viewTreeObserver.addOnPreDrawListener(
             object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
@@ -1392,6 +1395,73 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /**
+     * 启动那一下的"门面"：图标放大落位 + 名字淡入，随后整块淡出交给首页。
+     * 总时长压到 ~0.9 秒，不挡首屏渲染（首屏在它下面照常加载）。
+     */
+    private fun installSplash() {
+        val veil = FrameLayout(this).apply {
+            background = TvVisual.backdrop(this@MainActivity)
+            isClickable = true
+            isFocusable = true
+            elevation = dp(24).toFloat()
+        }
+        val stack = column().apply {
+            gravity = Gravity.CENTER
+            setPadding(0, statusBarInset(), 0, 0)
+        }
+        val logo =
+            ImageView(this).apply {
+                setImageResource(R.mipmap.ic_launcher)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                alpha = 0f
+                scaleX = .84f
+                scaleY = .84f
+            }
+        stack.addView(logo, lp(dp(78), dp(78)))
+        val name =
+            text("唐三果", 26f).apply {
+                typeface = TvType.strong
+                gravity = Gravity.CENTER
+                letterSpacing = .06f
+                alpha = 0f
+                translationY = dp(10).toFloat()
+            }
+        stack.addView(name, lp(-1, -2).apply { topMargin = dp(14) })
+        val slogan =
+            text("短剧 · 一口气刷完", 11.5f, muted).apply {
+                gravity = Gravity.CENTER
+                letterSpacing = .08f
+                alpha = 0f
+            }
+        stack.addView(slogan, lp(-1, -2).apply { topMargin = dp(7) })
+        veil.addView(stack, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
+        contentHost.addView(veil, FrameLayout.LayoutParams(-1, -1))
+
+        logo
+            .animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(420)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.6f))
+            .start()
+        name.animate().alpha(1f).translationY(0f).setStartDelay(140).setDuration(320).start()
+        slogan.animate().alpha(1f).setStartDelay(260).setDuration(300).start()
+        veil.postDelayed(
+            {
+                if (isDestroyed || veil.parent == null) return@postDelayed
+                veil
+                    .animate()
+                    .alpha(0f)
+                    .setDuration(260)
+                    .withEndAction { contentHost.removeView(veil) }
+                    .start()
+            },
+            900,
+        )
     }
 
     // 创建页面公共容器；清除旧视图后设置边距，可按需添加标题和返回按钮。
@@ -3443,14 +3513,9 @@ class MainActivity : Activity() {
 
         val items = catalog.filterNot { it.id in library.hidden() }
         if (items.isEmpty()) {
-            if (loading) {
-                val empty = column().apply { setPadding(dp(16), dp(150), dp(16), 0) }
-                empty.addView(text("正在加载推荐…", 15f, muted))
-                list.addView(empty, lp(-1, -2))
-            }
-            phoneLoadGenres()
             phoneRankStrip(list)
-            list.addView(phoneGenreSectionTitle(phoneGenres.first().first, phoneGenres.first().second), lp(-1, -2))
+            if (loading) list.addView(phoneSkeletonRow(2), lp(-1, -2).apply { topMargin = dp(14) })
+            phoneLoadGenres()
             phoneRenderGenres(list)
             if (!loading && focusNav) nav[0].requestFocus()
             scroll.post { scrollPositions[catalogPageKey]?.let { scroll.scrollTo(0, it) } }
@@ -3461,8 +3526,13 @@ class MainActivity : Activity() {
         phoneRankStrip(list)
         phoneRenderGenres(list)
 
-        val allHeader = row().apply { setPadding(dp(16), dp(18), dp(16), dp(10)) }
-        allHeader.addView(text("为你推荐", 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
+        val allHeader =
+            row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(22), dp(16), dp(10)) }
+        allHeader.addView(
+            View(this).apply { background = TvStyle.shape(this@MainActivity, TvStyle.accent, radius = 2) },
+            lp(dp(3), dp(17)).apply { rightMargin = dp(8) },
+        )
+        allHeader.addView(text("为你推荐", 20f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
         list.addView(allHeader, lp(-1, -2))
 
         val firstCards = phoneAppendCards(list, items)
@@ -3508,7 +3578,14 @@ class MainActivity : Activity() {
             wrap.addView(
                 text(label, 12.5f).apply {
                     setPadding(dp(14), dp(9), dp(14), dp(9))
-                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = TvStyle.RADIUS_FULL)
+                    val lead = board == RankBoard.ALL
+                    background =
+                        TvStyle.shape(
+                            this@MainActivity,
+                            if (lead) TvStyle.accent else TvStyle.surface,
+                            radius = TvStyle.RADIUS_FULL,
+                        )
+                    if (lead) setTextColor(TvStyle.onAccent)
                     isClickable = true
                     contentDescription = "打开$label"
                     setOnClickListener {
@@ -3525,8 +3602,77 @@ class MainActivity : Activity() {
         parent.addView(wrap, lp(-1, -2))
     }
 
+    /** 加载中的占位：先把海报框和标题条的位置占住，图片回来就原地替换，页面不会先空一块再跳。 */
+    private fun phoneSkeletonRow(rows: Int = 1): View {
+        val columns = UiScale.phoneColumns(this)
+        val gap = dp(10)
+        val side = dp(16)
+        val cardWidth =
+            ((resources.displayMetrics.widthPixels - side * 2 - gap * (columns - 1)) / columns)
+                .coerceAtLeast(dp(70))
+        val wrap = column()
+        repeat(rows.coerceAtLeast(1)) {
+            val line = row().apply { gravity = Gravity.TOP; setPadding(side, 0, side, dp(12)) }
+            repeat(columns) { index ->
+                val cell = column().apply { if (index > 0) setPadding(gap, 0, 0, 0) }
+                val poster =
+                    View(this).apply {
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = 14)
+                        breathe(this)
+                    }
+                cell.addView(poster, lp(-1, (cardWidth / TvStyle.POSTER_ASPECT).roundToInt()))
+                cell.addView(
+                    View(this).apply {
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = 5)
+                        alpha = .7f
+                        breathe(this)
+                    },
+                    lp(-1, dp(13)).apply { topMargin = dp(8) },
+                )
+                cell.addView(
+                    View(this).apply {
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = 5)
+                        alpha = .55f
+                        breathe(this)
+                    },
+                    lp((cardWidth * .62f).toInt(), dp(10)).apply { topMargin = dp(5) },
+                )
+                line.addView(cell, lp(0, -2).apply { weight = 1f })
+            }
+            wrap.addView(line, lp(-1, -2))
+        }
+        return wrap
+    }
+
+    /** 骨架块的呼吸感：0.25~0.6 往复，离开窗口自动停，避免留着空转。 */
+    private fun breathe(view: View) {
+        val animator =
+            android.animation.ObjectAnimator.ofFloat(view, "alpha", .25f, .6f).apply {
+                duration = 900
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                start()
+            }
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    animator.cancel()
+                    v.removeOnAttachStateChangeListener(this)
+                }
+            }
+        )
+    }
+
     private fun phoneGenreSectionTitle(genre: String, label: String): View {
-        val header = row().apply { setPadding(dp(16), dp(16), dp(16), dp(6)) }
+        val header = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(18), dp(16), dp(8)) }
+        header.addView(
+            View(this).apply {
+                background = TvStyle.shape(this@MainActivity, TvStyle.accent, radius = 2)
+            },
+            lp(dp(3), dp(15)).apply { rightMargin = dp(8) },
+        )
         header.addView(text(label, 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
         header.addView(
             text("查看全部 ›", 11.5f, muted).apply {
@@ -3539,31 +3685,50 @@ class MainActivity : Activity() {
         return header
     }
 
+    /** 每个分类分区自己的容器：数据回来就往里补卡，整页不重建，滚动位置也不会跳。 */
+    private val phoneGenreHosts = mutableMapOf<String, LinearLayout>()
+
+    /** 分类数据回来后只刷新这一块；容器已经不在了才退回整页重绘。 */
+    private fun phoneGenrePatch(genre: String, rows: List<Series>) {
+        val host = phoneGenreHosts[genre]
+        if (host == null || host.parent == null) {
+            if (tab == 0 && foreground && screen == "catalog") showCatalog()
+            return
+        }
+        host.removeAllViews()
+        phoneAppendCards(host, rows.take(6))
+    }
+
     /** 三个分类分区：各取首页 6 部，点标题或卡片进对应分类页。 */
     private fun phoneRenderGenres(list: LinearLayout) {
         phoneLoadGenres()
+        phoneGenreHosts.clear()
         phoneGenres.forEach { (genre, label) ->
             if (!phoneGenreRows.containsKey(genre) && genre !in phoneGenreLoading) {
                 genreSnapshot(genre)?.takeIf { it.isNotEmpty() }?.let { phoneGenreRows[genre] = it }
             }
             list.addView(phoneGenreSectionTitle(genre, label), lp(-1, -2))
+            val host = column()
+            phoneGenreHosts[genre] = host
+            list.addView(host, lp(-1, -2))
             val rows = phoneGenreRows[genre]
             when {
                 rows == null ->
-                    list.addView(
-                        text(
-                                if (genre in phoneGenreLoading) "正在加载$label…" else "暂时取不到$label，稍后重试",
-                                12.5f,
-                                muted,
-                            ).apply { setPadding(dp(16), dp(2), dp(16), dp(12)) },
-                        lp(-1, -2),
-                    )
+                    if (genre in phoneGenreLoading) {
+                        host.addView(phoneSkeletonRow(), lp(-1, -2))
+                    } else {
+                        host.addView(
+                            text("暂时取不到$label，稍后重试", 12.5f, muted)
+                                .apply { setPadding(dp(16), dp(2), dp(16), dp(12)) },
+                            lp(-1, -2),
+                        )
+                    }
                 rows.isEmpty() ->
-                    list.addView(
+                    host.addView(
                         text("暂无$label", 12.5f, muted).apply { setPadding(dp(16), dp(2), dp(16), dp(12)) },
                         lp(-1, -2),
                     )
-                else -> phoneAppendCards(list, rows.take(6))
+                else -> phoneAppendCards(host, rows.take(6))
             }
         }
     }
@@ -3607,8 +3772,8 @@ class MainActivity : Activity() {
                         phoneGenreFresh.add(genre)
                         genreSnapshotSave(genre, rows)
                     }
-                    if (left.decrementAndGet() == 0 && tab == 0 && foreground && screen == "catalog") {
-                        showCatalog()
+                    if (page != null && tab == 0 && foreground && screen == "catalog") {
+                        phoneGenrePatch(genre, phoneGenreRows[genre].orEmpty())
                     }
                 }
             }
@@ -3659,7 +3824,7 @@ class MainActivity : Activity() {
                 val artwork =
                     ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = TvStyle.shape(context, TvStyle.surface, radius = 10)
+                        background = TvStyle.shape(context, TvStyle.raised, radius = 14)
                         clipToOutline = true
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }
@@ -3691,6 +3856,9 @@ class MainActivity : Activity() {
                     quickActions(item, card)
                     true
                 }
+                card.alpha = 0f
+                card.translationY = dp(10).toFloat()
+                card.animate().alpha(1f).translationY(0f).setDuration(200).start()
                 line.addView(
                     card,
                     lp(cardWidthGrid, -2).apply { rightMargin = if (index == lineItems.lastIndex) 0 else gap },
@@ -11438,6 +11606,16 @@ class MainActivity : Activity() {
         scroll.addView(page, android.widget.FrameLayout.LayoutParams(-1, -2))
         body.addView(scroll, lp(-1, 0).apply { weight = 1f })
         if (phone) body.setPadding(0, 0, 0, 0)
+        // 详情页入场：轻轻上浮淡入，点开卡片不会"硬切"。
+        page.alpha = 0f
+        page.translationY = dp(14).toFloat()
+        page
+            .animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(220)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
         val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = if (phone) 0 else 7)

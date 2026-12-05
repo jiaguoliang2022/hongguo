@@ -235,6 +235,23 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
             button.typeface = if (selected) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD) else TvType.regular
             if (button is SearchGlyphButton) button.setGlyphInk(ink)
             else (button.compoundDrawables[0] as? TvGlyph)?.let { it.ink = ink; it.invalidateSelf() }
+            // 选中态不再"啪"地换色：胶囊先略微收一下再弹回，切换有回弹手感。
+            if (selected) {
+                button.animate().cancel()
+                button.scaleX = .94f
+                button.scaleY = .94f
+                button
+                    .animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(240)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.4f))
+                    .start()
+            } else {
+                button.animate().cancel()
+                button.scaleX = 1f
+                button.scaleY = 1f
+            }
             return
         }
         val focused = button.hasFocus()
@@ -266,6 +283,16 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                 !phoneLayout && index == 5 -> 3
                 else -> index
             }
+        body.animate().cancel()
+        body.alpha = 0f
+        body.translationY = dp(if (phoneLayout) 12 else 0).toFloat()
+        body
+            .animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(if (phoneLayout) 210 else 160)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
         buttons.forEach { (tab, button) ->
             button.isSelected = tab == selectedDestination
             paintNavigation(button)
