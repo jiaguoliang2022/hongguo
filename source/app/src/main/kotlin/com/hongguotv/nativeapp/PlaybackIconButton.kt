@@ -64,6 +64,7 @@ internal class PlaybackIconButton(context: Context, private val action: String) 
             "next" -> 24
             "fullscreen" -> 25
             "lock" -> 26
+            "playback-more" -> 32
             else -> 4
         }
         val size = (minOf(width, height) * .62f).toInt()

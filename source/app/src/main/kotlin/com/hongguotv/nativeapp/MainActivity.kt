@@ -14990,16 +14990,15 @@ class MainActivity : Activity() {
         paintDanmakuToggle()
         capsule.addView(danmakuToggle, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(2) })
         lateinit var danmakuSettings: TextView
-        // 弹幕设置用自己的弹幕图标，别再占齿轮——之前齿轮直接被绑到弹幕设置上，
-        // 用户在播放器里点齿轮，看到的是弹幕弹窗，根本找不到播放设置和画面模式。
+        // 沿用老位置：弹 = 弹幕开关，齿轮 = 弹幕设置。
         danmakuSettings =
-            icon("danmaku", "弹幕设置", 40) { social.settings(danmakuSettings) }
+            icon("playback-settings", "弹幕设置", 40) { social.settings(danmakuSettings) }
         danmakuSettings.background = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 12)
-        // 齿轮才是"更多设置"入口：清晰度、解码方式、画面模式、画质增强都在里面。
-        val playbackSettingsChip =
-            icon("playback-settings", "播放设置", 40) { showPlaybackSettings(danmakuSettings) }
-        playbackSettingsChip.background =
-            TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 12)
+        // 齿轮右边补一个三点：「更多设置」，清晰度/解码方式/画面模式/画质增强都在里面。
+        // 以前这三样没有入口，用户在播放器里根本切不到画面模式。
+        val playbackMore =
+            icon("playback-more", "更多设置", 40) { showPlaybackSettings(danmakuSettings) }
+        playbackMore.background = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 12)
         lateinit var fullscreen: TextView
         fullscreen =
             icon("fullscreen", fullscreenLabel(), 40) { togglePlaybackOrientation() }

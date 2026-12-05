@@ -115,6 +115,13 @@ internal class TvGlyph(private val kind: Int, private val size: Int, var ink: In
                 c.drawArc(8f,5f,16f,15f,180f,180f,false,pen)
                 line(12f,13f,12f,16f)
             }
+            32 -> {
+                // 更多：三点，用来区分"更多设置"和"弹幕设置"，两者图标不能再共用一个齿轮。
+                val oldStyle = pen.style
+                pen.style = Paint.Style.FILL
+                for (x in listOf(6f, 12f, 18f)) c.drawCircle(x, 12f, 1.6f, pen)
+                pen.style = oldStyle
+            }
             30 -> { line(15f,4f,7f,12f,15f,20f) }
             31 -> {
                 c.drawArc(4f,4f,20f,20f,40f,285f,false,pen)
