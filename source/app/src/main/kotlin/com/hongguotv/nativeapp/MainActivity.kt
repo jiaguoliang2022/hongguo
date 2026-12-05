@@ -3384,7 +3384,16 @@ class MainActivity : Activity() {
     /** 手机竖屏首页：三列剧卡网格，铺满整屏并可继续加载。 */
     private var heroCycle: Runnable? = null
 
-    /** 手机发现页：整屏 banner 轮播 + 统一竖滑的剧卡网格。 */
+    /** 发现页分类分区：上游分类 id 与展示名。 */
+    private val phoneGenres =
+        listOf("short_play" to "真人剧", "comic_series" to "漫剧", "ai_series" to "AI 剧")
+
+    private val phoneGenreRows = mutableMapOf<String, List<Series>>()
+    private val phoneGenreLoading = mutableSetOf<String>()
+    private var phoneHomeLoading = false
+    private var phoneHomeHasMore = false
+
+    /** 手机发现页：横幅 + 榜单入口 + 分类分区（点进去可无限刷）+ 推荐流（滚到底自动续页）。 */
     private fun renderPhoneHome(body: LinearLayout, focusNav: Boolean, loading: Boolean) {
         homeMoreLoading = false
         catalogCards.clear()
@@ -3402,28 +3411,195 @@ class MainActivity : Activity() {
 
         val items = catalog.filterNot { it.id in library.hidden() }
         if (items.isEmpty()) {
-            val empty = column().apply { setPadding(dp(16), dp(150), dp(16), 0) }
-            empty.addView(text(if (loading) "正在加载推荐…" else "暂无推荐内容，请稍后重试", 15f, muted))
-            list.addView(empty, lp(-1, -2))
-            if (focusNav) nav[0].requestFocus()
+            if (loading) {
+                val empty = column().apply { setPadding(dp(16), dp(150), dp(16), 0) }
+                empty.addView(text("正在加载推荐…", 15f, muted))
+                list.addView(empty, lp(-1, -2))
+            }
+            phoneLoadGenres()
+            phoneRankStrip(list)
+            list.addView(phoneGenreSectionTitle(phoneGenres.first().first, phoneGenres.first().second), lp(-1, -2))
+            phoneRenderGenres(list)
+            if (!loading && focusNav) nav[0].requestFocus()
             scroll.post { scrollPositions[catalogPageKey]?.let { scroll.scrollTo(0, it) } }
             return
         }
 
         phoneBanner(list, items)
+        phoneRankStrip(list)
+        phoneRenderGenres(list)
 
         val allHeader = row().apply { setPadding(dp(16), dp(18), dp(16), dp(10)) }
-        allHeader.addView(text("热门剧", 20f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
-        allHeader.addView(
-            text("${items.size} 部 · 查看全部 ›", 11.5f, muted).apply {
-                isClickable = true
-                contentDescription = "查看全部热门剧"
-                setPadding(dp(10), dp(6), 0, dp(6))
-                setOnClickListener { showMoreHot() }
-            },
-        )
+        allHeader.addView(text("为你推荐", 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
         list.addView(allHeader, lp(-1, -2))
 
+        val firstCards = phoneAppendCards(list, items)
+
+        list.addView(
+            text("内容来自红果短剧，仅作个人学习与研究使用", 10f, muted).apply {
+                setPadding(dp(16), dp(12), dp(16), dp(20))
+            },
+            lp(-1, -2),
+        )
+
+        // 滚到底自动续页：上游每页 24 条，最多 100 页，够刷很久。
+        phoneHomeHasMore = hasMore
+        phoneHomeLoading = false
+        scroll.setOnScrollChangeListener { v, _, y, _, _ ->
+            val host = v as? ScrollView ?: return@setOnScrollChangeListener
+            val child = host.getChildAt(0) ?: return@setOnScrollChangeListener
+            if (phoneHomeLoading || !phoneHomeHasMore) return@setOnScrollChangeListener
+            if (y + host.height >= child.height - dp(320)) phoneLoadMoreHome(list)
+        }
+
+        if (focusNav) nav[0].requestFocus()
+        else firstCards.firstOrNull()?.takeIf { catalogFocus.isBlank() }?.requestFocus()
+        scroll.post { scrollPositions[catalogPageKey]?.let { scroll.scrollTo(0, it) } }
+    }
+
+    /** 榜单横条：点击直接进排行榜对应榜单。 */
+    private fun phoneRankStrip(parent: LinearLayout) {
+        val wrap =
+            row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(2))
+            }
+        val boards =
+            listOf(
+                RankBoard.ALL to "热播榜",
+                RankBoard.REAL to "真人榜",
+                RankBoard.COMIC to "漫剧榜",
+                RankBoard.NEW to "新剧榜",
+                RankBoard.AI to "AI 榜",
+            )
+        boards.forEach { (board, label) ->
+            wrap.addView(
+                text(label, 12.5f).apply {
+                    setPadding(dp(14), dp(9), dp(14), dp(9))
+                    background = TvStyle.shape(this@MainActivity, TvStyle.surface, radius = TvStyle.RADIUS_FULL)
+                    isClickable = true
+                    contentDescription = "打开$label"
+                    setOnClickListener {
+                        rankBrowser.board = board
+                        rankBrowser.topic = ""
+                        rankBrowser.page = 1
+                        rankBrowser.selectedId = ""
+                        switchTab(2)
+                    }
+                },
+                lp(-2, -2).apply { rightMargin = dp(8) },
+            )
+        }
+        parent.addView(wrap, lp(-1, -2))
+    }
+
+    private fun phoneGenreSectionTitle(genre: String, label: String): View {
+        val header = row().apply { setPadding(dp(16), dp(16), dp(16), dp(6)) }
+        header.addView(text(label, 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
+        header.addView(
+            text("查看全部 ›", 11.5f, muted).apply {
+                isClickable = true
+                setPadding(dp(10), dp(6), 0, dp(6))
+                contentDescription = "查看全部$label，可无限下滑"
+                setOnClickListener { openPhoneGenre(genre) }
+            },
+        )
+        return header
+    }
+
+    /** 三个分类分区：各取首页 6 部，点标题或卡片进对应分类页。 */
+    private fun phoneRenderGenres(list: LinearLayout) {
+        phoneLoadGenres()
+        phoneGenres.forEach { (genre, label) ->
+            list.addView(phoneGenreSectionTitle(genre, label), lp(-1, -2))
+            val rows = phoneGenreRows[genre]
+            when {
+                rows == null ->
+                    list.addView(
+                        text(
+                                if (genre in phoneGenreLoading) "正在加载$label…" else "暂时取不到$label，稍后重试",
+                                12.5f,
+                                muted,
+                            ).apply { setPadding(dp(16), dp(2), dp(16), dp(12)) },
+                        lp(-1, -2),
+                    )
+                rows.isEmpty() ->
+                    list.addView(
+                        text("暂无$label", 12.5f, muted).apply { setPadding(dp(16), dp(2), dp(16), dp(12)) },
+                        lp(-1, -2),
+                    )
+                else -> phoneAppendCards(list, rows.take(6))
+            }
+        }
+    }
+
+    /** 进入分类频道：预置类型条件后切到找剧页，那里有子分类筛选与无限续页。 */
+    private fun openPhoneGenre(genre: String) {
+        discoveryBrowser.selection = DiscoverySelection(mapOf("genre" to genre))
+        discoveryBrowser.groups = emptyList()
+        discoveryBrowser.items = emptyList()
+        discoveryBrowser.next = null
+        discoveryBrowser.loaded = false
+        discoveryBrowser.position = null
+        switchTab(1)
+    }
+
+    /** 并行不值得：三个分类一次请求顺序拉完，失败的下次进页再试。 */
+    private fun phoneLoadGenres() {
+        if (phoneGenreLoading.isNotEmpty()) return
+        val missing = phoneGenres.map { it.first }.filter { !phoneGenreRows.containsKey(it) }
+        if (missing.isEmpty()) return
+        missing.forEach { phoneGenreLoading.add(it) }
+        work(
+            {
+                missing.map { genre ->
+                    val page =
+                        runCatching {
+                                repository.filteredDiscovery(DiscoverySelection(mapOf("genre" to genre)), null)
+                            }
+                            .getOrNull()
+                    Pair(genre, Pair(page?.items.orEmpty().take(12), page != null))
+                }
+            },
+            { result ->
+                main.post {
+                    phoneGenreLoading.clear()
+                    result.filter { it.second.second }.forEach { phoneGenreRows[it.first] = it.second.first }
+                    if (tab == 0 && foreground && screen == "catalog") showCatalog()
+                }
+            },
+            { main.post { phoneGenreLoading.clear() } },
+        )
+    }
+
+    /** 推荐流续页：成功后直接追加到当前列表底部，不重建整页。 */
+    private fun phoneLoadMoreHome(list: LinearLayout) {
+        if (phoneHomeLoading || !phoneHomeHasMore) return
+        phoneHomeLoading = true
+        val next = page + 1
+        work(
+            { repository.home(next, ContentType.SHORT) },
+            { result ->
+                main.post {
+                    phoneHomeLoading = false
+                    if (result.items.isEmpty()) {
+                        phoneHomeHasMore = false
+                        return@post
+                    }
+                    page = next
+                    catalog = (catalog + result.items).distinctBy { it.id }
+                    hasMore = result.hasMore
+                    phoneHomeHasMore = result.hasMore
+                    val fresh = result.items.filterNot { it.id in library.hidden() }
+                    if (fresh.isEmpty()) phoneLoadMoreHome(list) else phoneAppendCards(list, fresh)
+                }
+            },
+            { main.post { phoneHomeLoading = false } },
+        )
+    }
+
+    /** 按手机列数铺一批剧卡，返回第一张卡用于焦点。 */
+    private fun phoneAppendCards(list: LinearLayout, items: List<Series>): MutableList<View> {
         val columns = UiScale.phoneColumns(this)
         val gap = dp(10)
         val side = dp(16)
@@ -3482,17 +3658,7 @@ class MainActivity : Activity() {
             }
             list.addView(line, lp(-1, -2))
         }
-
-        list.addView(
-            text("内容来自红果短剧，仅作个人学习与研究使用", 10f, muted).apply {
-                setPadding(dp(16), dp(12), dp(16), dp(20))
-            },
-            lp(-1, -2),
-        )
-
-        if (focusNav) nav[0].requestFocus()
-        else firstCards.firstOrNull()?.takeIf { catalogFocus.isBlank() }?.requestFocus()
-        scroll.post { scrollPositions[catalogPageKey]?.let { scroll.scrollTo(0, it) } }
+        return firstCards
     }
 
     /** 官方发现页顶部：整屏轮播图 + 标题/类型/简介 + 圆点 + 右上圆形入口。 */
