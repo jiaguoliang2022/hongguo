@@ -290,6 +290,18 @@
       "sha256": "0c07d59974f8ca36c1a09d4dfe1189d56ef53fa638df6e94eddbbd560b6fe41e",
       "apk": "santangguo-4.7.26.apk",
       "source": "santangguo-4.7.26-source.zip"
+    },
+    {
+      "versionName": "4.7.27",
+      "versionCode": 50046,
+      "tag": "tangsanguo-4.7.27",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "点开剧集不再闪空白：详情页首屏直接复用刚点的那张卡片海报，高清封面回来后再替换",
+      "size": 34125161,
+      "sha256": "33ea55ea5322d6e25c93f1709048b1fb2ca0a4236c013b96d01cbec47b272ce5",
+      "apk": "santangguo-4.7.27.apk",
+      "source": "santangguo-4.7.27-source.zip"
     }
   ]
 }
