@@ -105,13 +105,20 @@ for j in json.load(sys.stdin)["jobs"]:
 
 # ---------- 5. 下载校验 ----------
 REL="https://github.com/$OWNER_REPO/releases/download/tangsanguo-$VER"
-OUT="${OUT_DIR:-$REPO_DIR/../output}"
+OUT="${OUT_DIR:-$REPO_DIR/../../output}"
 mkdir -p "$OUT"
 echo ">> 下载产物到 $OUT"
 curl -sSL -o "$OUT/santangguo-$VER.apk" "$REL/santangguo-$VER.apk"
 curl -sSL -o "$OUT/santangguo-$VER-source.zip" "$REL/santangguo-$VER-source.zip"
 
-curl -sSL "https://raw.githubusercontent.com/$OWNER_REPO/main/docs/update.json" -o /tmp/hg_update.json
+# raw 走 CDN，推送后可能有几十秒缓存；等清单真的翻到新版再核对，避免误报不匹配。
+for i in $(seq 1 30); do
+  curl -sSL "https://raw.githubusercontent.com/$OWNER_REPO/main/docs/update.json" -o /tmp/hg_update.json
+  got=$(python3 -c 'import json;d=json.load(open("/tmp/hg_update.json"));print(d["versionName"])' 2>/dev/null)
+  [ "$got" = "$VER" ] && break
+  echo "   清单还没翻到 $VER（当前 $got），等 10 秒"
+  sleep 10
+done
 python3 - "$OUT" "$VER" "$CODE" <<'PY'
 import hashlib,json,os,sys
 out,ver,code=sys.argv[1],sys.argv[2],int(sys.argv[3])
