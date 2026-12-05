@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50044,
-  "versionName": "4.7.25",
+  "versionCode": 50045,
+  "versionName": "4.7.26",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "详情页选集改骨架：去掉正在加载剧集文字与大片空白",
+  "notes": "修掉点开剧集时中间闪一下别的页面：换页先压一层与主题同色的遮罩，新页面挂好后再淡出，中间不再露出过渡画面",
   "apk": {
-    "name": "santangguo-4.7.25.apk",
-    "size": 34125163,
-    "sha256": "df192b5536b288fc2f6e70121813d0ca9ed3024ecfa784d32333f1fc4fe00867",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.25/santangguo-4.7.25.apk",
+    "name": "santangguo-4.7.26.apk",
+    "size": 34125162,
+    "sha256": "0c07d59974f8ca36c1a09d4dfe1189d56ef53fa638df6e94eddbbd560b6fe41e",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.26/santangguo-4.7.26.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.25/santangguo-4.7.25.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.26/santangguo-4.7.26.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.25/santangguo-4.7.25.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.25/santangguo-4.7.25.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.25/santangguo-4.7.25.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.26/santangguo-4.7.26.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.26/santangguo-4.7.26.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.26/santangguo-4.7.26.apk"
     ]
   }
 }

@@ -278,6 +278,18 @@
       "sha256": "df192b5536b288fc2f6e70121813d0ca9ed3024ecfa784d32333f1fc4fe00867",
       "apk": "santangguo-4.7.25.apk",
       "source": "santangguo-4.7.25-source.zip"
+    },
+    {
+      "versionName": "4.7.26",
+      "versionCode": 50045,
+      "tag": "tangsanguo-4.7.26",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修掉点开剧集时中间闪一下别的页面：换页先压一层与主题同色的遮罩，新页面挂好后再淡出，中间不再露出过渡画面",
+      "size": 34125162,
+      "sha256": "0c07d59974f8ca36c1a09d4dfe1189d56ef53fa638df6e94eddbbd560b6fe41e",
+      "apk": "santangguo-4.7.26.apk",
+      "source": "santangguo-4.7.26-source.zip"
     }
   ]
 }
