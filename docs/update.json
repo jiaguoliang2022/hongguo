@@ -6,11 +6,11 @@
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.14：更新彻底修复——不再写死下载域名白名单，换加速线路也不会再报「更新信息格式不正确」，老版本可一路升上来；关于页补充仓库/版本/包名，新增「开源许可与致谢」「免责声明」；电视端设置分类可滚动，长文案弹窗可遥控翻页。",
+  "notes": "4.7.14：更新彻底修复——不再写死下载域名白名单，换加速线路也不会再报「更新信息格式不正确」，老版本可一路升上来；关于页补充仓库/版本/包名，新增「开源许可与致谢」「免责声明」；电视端设置分类可滚动，长文弹窗整屏可读、遥控翻页。",
   "apk": {
     "name": "santangguo-4.7.14.apk",
     "size": 34108776,
-    "sha256": "92569194f2ef18f234e4adbc329d6e300291f2bc8b9ecd865a6a84690e8c63e6",
+    "sha256": "87c7f5da9968ec9943100fc3ecd4bc34c320a72b9c2a54ff8a9b9a1eb3d7dd93",
     "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.14/santangguo-4.7.14.apk",
     "mirrors": [
       "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.14/santangguo-4.7.14.apk"
