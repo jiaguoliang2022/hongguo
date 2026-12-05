@@ -530,6 +530,18 @@
       "sha256": "b80dbe1af572fa29ad9685e3064ee188af4e6b72df85bb47f703d488c3df0777",
       "apk": "santangguo-4.7.50.apk",
       "source": "santangguo-4.7.50-source.zip"
+    },
+    {
+      "versionName": "4.7.51",
+      "versionCode": 50070,
+      "tag": "tangsanguo-4.7.51",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "真1080：单集模型只下发720时，用模型自带fallback_api按definition=4+codec_type=1直取1920×1080 H.265；清晰度显示改为实际档位；竖屏1080解码判定双向容错",
+      "size": 34111747,
+      "sha256": "42a00b1361e4d550dce15fea6213075e3d2d416442dc24fd696a719293df4a68",
+      "apk": "santangguo-4.7.51.apk",
+      "source": "santangguo-4.7.51-source.zip"
     }
   ]
 }

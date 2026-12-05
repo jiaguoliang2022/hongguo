@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50069,
-  "versionName": "4.7.50",
+  "versionCode": 50070,
+  "versionName": "4.7.51",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "修复切换界面模式后发现页海报放大、播放器胶囊按钮尺寸异常，补 VVC 集 codec 协商与自动跳集",
+  "notes": "真1080：单集模型只下发720时，用模型自带fallback_api按definition=4+codec_type=1直取1920×1080 H.265；清晰度显示改为实际档位；竖屏1080解码判定双向容错",
   "apk": {
-    "name": "santangguo-4.7.50.apk",
-    "size": 34095367,
-    "sha256": "b80dbe1af572fa29ad9685e3064ee188af4e6b72df85bb47f703d488c3df0777",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.50/santangguo-4.7.50.apk",
+    "name": "santangguo-4.7.51.apk",
+    "size": 34111747,
+    "sha256": "42a00b1361e4d550dce15fea6213075e3d2d416442dc24fd696a719293df4a68",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.50/santangguo-4.7.50.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.50/santangguo-4.7.50.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.50/santangguo-4.7.50.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.50/santangguo-4.7.50.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk"
     ]
   }
 }
