@@ -13,7 +13,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** 唐三果更新清单：只读 GitHub Releases；APK 下载支持 gh-proxy、ghfast、ghproxy 与 GitHub 直连。 */
+/** 唐三果更新清单：只读 GitHub Releases；APK 下载支持 gh-proxy(.com/.org)、ghproxy.imciel、ghfile.geekertao 与 GitHub 直连。 */
 data class AppUpdate(
     val versionCode: Long,
     val versionName: String,
@@ -23,6 +23,9 @@ data class AppUpdate(
     val sha256: String,
     val url: String,
     val mirrors: List<String> = emptyList(),
+    /** 4.7.12 之后才认识的加速域名单独一个字段：老版本解析 mirrors 时会校验域名白名单，
+     *  把新域名写进 mirrors 会让整份清单被判「格式不正确」，旧客户端就再也检查不到更新。 */
+    val fastMirrors: List<String> = emptyList(),
     val notes: String = "",
     val mandatory: Boolean = false,
     val rollout: Int = 100,
@@ -31,7 +34,7 @@ data class AppUpdate(
         versionCode > installed && minSdk <= sdk && rollout > 0
 
     val downloadUrl: String get() = url
-    val downloadUrls: List<String> get() = (listOf(url) + mirrors).distinct()
+    val downloadUrls: List<String> get() = (listOf(url) + mirrors + fastMirrors).distinct()
 
     companion object {
         const val PACKAGE_NAME = "com.duanjuzhijia.shortplay"
@@ -44,33 +47,25 @@ data class AppUpdate(
             "https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/update.json"
         /** GitHub Pages 上的同一个清单：域名稳定，不受 raw/release 抽风影响。 */
         const val PAGES_MANIFEST = "https://jiaguoliang2022.github.io/hongguo/update.json"
+        /** 几个仍在服役的 GitHub 加速站：2026-12 实测 ghfast.top 证书失效、ghproxy.net 超时，已剔除。
+         *  jsDelivr 有小时级缓存，会把用户钉在旧版本，故不作为清单源。 */
         val UPDATE_URLS = listOf(
             PAGES_MANIFEST,
-            RAW_MANIFEST,
             "https://gh-proxy.com/$GITHUB_MANIFEST",
+            "https://gh-proxy.org/$GITHUB_MANIFEST",
+            "https://ghproxy.imciel.com/$GITHUB_MANIFEST",
+            RAW_MANIFEST,
             GITHUB_MANIFEST,
-            "https://ghfast.top/$GITHUB_MANIFEST",
-            "https://ghproxy.net/$GITHUB_MANIFEST",
         )
-        val UPDATE_HOSTS = setOf(
-            "github.com",
-            "api.github.com",
-            "objects.githubusercontent.com",
-            "raw.githubusercontent.com",
-            "ghfast.top",
-            "gh-proxy.com",
-            "ghproxy.net",
-            "jiaguoliang2022.github.io",
-        )
+        // 不再维护下载域名白名单：加速镜像换得勤，白名单一收紧，装了旧版的用户就会
+        // 整份清单判「格式不正确」，等于把老用户挡在更新之外。这里只要求 HTTPS，
+        // 真正的安全边界是下面逐字节的 sha256 + 长度校验，地址被换掉也只会校验失败。
         const val MAX_APK_BYTES = 80L * 1024 * 1024
-
-        internal fun isAllowedHost(host: String?): Boolean =
-            host != null && (host in UPDATE_HOSTS || host.endsWith(".githubusercontent.com"))
 
         private fun validateSource(value: String) {
             val uri = URI(value)
             require(uri.scheme == "https") { "更新地址必须使用 HTTPS" }
-            require(isAllowedHost(uri.host)) { "更新地址不是可信来源" }
+            require(!uri.host.isNullOrBlank()) { "更新地址不是可信来源" }
         }
 
         fun parse(json: String, sdk: Int = 21): AppUpdate {
@@ -91,6 +86,16 @@ data class AppUpdate(
                     add(value)
                 }
             }.distinct()
+            val fastMirrors = buildList {
+                val array = apk.optJSONArray("fastMirrors") ?: JSONArray()
+                require(array.length() <= 6) { "备用下载地址过多" }
+                for (i in 0 until array.length()) {
+                    val value = array.optString(i, "")
+                    require(value.isNotBlank()) { "备用下载地址为空" }
+                    validateSource(value)
+                    add(value)
+                }
+            }.distinct()
             val update = AppUpdate(
                 versionCode = o.getLong("versionCode"),
                 versionName = o.getString("versionName"),
@@ -100,6 +105,7 @@ data class AppUpdate(
                 sha256 = apk.getString("sha256").lowercase(),
                 url = url,
                 mirrors = mirrors,
+                fastMirrors = fastMirrors,
                 notes = o.optString("notes").take(1500),
                 mandatory = o.optBoolean("mandatory", false),
                 rollout = o.optInt("rollout", 100),
@@ -180,7 +186,7 @@ interface AppUpdateSource : java.io.Closeable {
     fun cancel()
 }
 
-/** 只允许访问 GitHub 与三个加速节点；下载仍以 SHA-256 与签名二次校验。 */
+/** 只要求 HTTPS：加速线路随时会换，不再固定域名白名单；下载仍以 SHA-256 逐字节校验。 */
 class AppUpdateRepository internal constructor(
     private val http: OkHttpClient,
     private val sdk: Int = 21,
@@ -200,7 +206,7 @@ class AppUpdateRepository internal constructor(
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
                 val url = request.url
-                if (url.scheme != "https" || !AppUpdate.isAllowedHost(url.host)) {
+                if (url.scheme != "https") {
                     throw IOException("更新下载地址不受支持")
                 }
                 chain.proceed(request)

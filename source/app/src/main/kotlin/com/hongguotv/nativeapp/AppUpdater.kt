@@ -279,10 +279,9 @@ class AppUpdater(
     private val routes =
         listOf(
             "auto" to "自动（测速失败再换）",
-            "gh-proxy.com" to "gh-proxy",
+            "gh-proxy.com" to "gh-proxy.com",
+            "gh-proxy.org" to "gh-proxy.org",
             "github.com" to "GitHub 直连",
-            "ghfast.top" to "ghfast",
-            "ghproxy.net" to "ghproxy.net",
         )
 
     private fun routeLabel(): String =
@@ -319,7 +318,7 @@ class AppUpdater(
         body.addView(statusView)
         body.addView(
             TvTextView(activity).apply {
-                text = "更新源：GitHub Releases（gh-proxy / ghfast / ghproxy 三路加速，另含 GitHub 直连），不走服务器。线路可选“自动”或手动锁定；手动模式不会偷偷换线。下载支持断点续传，中断后从已下载位置继续。发现新版后只弹提示，点“立即更新”后才开始下载。"
+                text = "更新源：GitHub Releases（gh-proxy.com / gh-proxy.org / ghproxy.imciel 三路加速，另含 GitHub 直连），不走服务器。线路可选“自动”或手动锁定；手动模式不会偷偷换线。下载支持断点续传，中断后从已下载位置继续。发现新版后只弹提示，点“立即更新”后才开始下载。"
                 textSize = UiType.BODY
                 setTextColor(TvStyle.muted)
                 includeFontPadding = false

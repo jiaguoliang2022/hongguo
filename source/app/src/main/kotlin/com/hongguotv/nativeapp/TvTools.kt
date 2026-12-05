@@ -136,15 +136,124 @@ class TvTools(private val activity: Activity) {
         worker.shutdownNow()
     }
 
-    fun info(title: String, message: String, anchor: View?) =
-        open(
-            AlertDialog.Builder(activity)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("知道了", null)
-                .create(),
-            anchor,
+    fun info(title: String, message: String, anchor: View?) {
+        // 手机：系统弹窗自带滚动，手指上下滑即可。
+        if (touchUi || message.length < 160) {
+            open(
+                AlertDialog.Builder(activity)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setPositiveButton("知道了", null)
+                    .create(),
+                anchor,
+            )
+            return
+        }
+        // 电视：长文案（开源许可、免责声明）必须能滚动，遥控上下键直接翻，确定键关闭。
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(18), dp(24), dp(10))
+            // 实底面板，避免半透明玻璃后面透出设置列表，长文读起来发花。
+            background = TvStyle.shape(activity, TvStyle.background, TvStyle.outline, radius = 18)
+        }
+        column.addView(
+            TvTextView(activity).apply {
+                text = title
+                textSize = UiType.snap(21f)
+                typeface = TvType.strong
+                setTextColor(TvStyle.text)
+                setPadding(dp(4), 0, dp(4), dp(10))
+            },
         )
+        val body = TvTextView(activity).apply {
+            text = message
+            textSize = UiType.snap(15.5f)
+            setTextColor(TvStyle.text)
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(4), 0, dp(4), dp(6))
+        }
+        lateinit var scroll: ScrollView
+        scroll = ScrollView(activity).apply {
+            isVerticalScrollBarEnabled = false
+            isFocusable = true
+            isFocusableInTouchMode = true
+            addView(body, android.widget.FrameLayout.LayoutParams(-1, -2))
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                        scrollBy(0, dp(120)); true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP -> {
+                        scrollBy(0, -dp(120)); true
+                    }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        dialog?.dismiss(); true
+                    }
+                    else -> false
+                }
+            }
+        }
+        // 正文高度按屏幕给足余量，标题、提示、按钮全部收在同一个面板里，避免底部被截断。
+        val bodyHeight = minOf(
+            dp(620),
+            (activity.resources.displayMetrics.heightPixels * .52f).toInt(),
+        )
+        column.addView(scroll, LinearLayout.LayoutParams(-1, bodyHeight))
+        column.addView(
+            TvTextView(activity).apply {
+                text = "↑↓ 翻页 · 确定键关闭 · 返回键退出"
+                textSize = UiType.snap(13f)
+                setTextColor(TvStyle.muted)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, 0)
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+        var next: AlertDialog? = null
+        val ok = TvTextView(activity).apply {
+            text = "知道了"
+            textSize = UiType.snap(15f)
+            setTextColor(TvStyle.text)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = TvStyle.shape(activity, TvStyle.raised, TvStyle.outline, radius = 12)
+            setOnClickListener { next?.dismiss() }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        scroll.requestFocus()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        next?.dismiss(); true
+                    }
+                    else -> false
+                }
+            }
+        }
+        column.addView(
+            ok,
+            LinearLayout.LayoutParams(dp(168), dp(44)).apply {
+                gravity = Gravity.END
+                topMargin = dp(8)
+            },
+        )
+        next = AlertDialog.Builder(activity)
+            .setView(column)
+            .create()
+        next.setOnShowListener {
+            next.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            next.window?.setLayout(
+                minOf(dp(880), (activity.resources.displayMetrics.widthPixels * .68f).toInt()),
+                -2,
+            )
+        }
+        open(next, anchor)
+        scroll.requestFocus()
+    }
 
     fun confirm(title: String, message: String, anchor: View?, action: () -> Unit) {
         val next =

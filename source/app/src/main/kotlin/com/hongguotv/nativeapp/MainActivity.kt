@@ -60,6 +60,34 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+/** 软件性质与免责声明：测试版工具，不提供内容，版权归原权利人。 */
+private val DISCLAIMER_TEXT = """
+唐三果 · 测试版软件免责声明
+
+一、软件性质
+本软件为个人开发的非官方测试版工具，仅供技术学习、接口研究与个人测试使用，不构成任何商业产品或服务，也未在任何应用商店上架销售。
+
+二、与官方无关
+本软件与红果短剧、抖音、字节跳动及其关联公司不存在任何隶属、合作、授权、代理或背书关系，不代表官方立场，亦非官方版本。
+
+三、内容来源与版权
+本软件不存储、不制作、不转码、不分发任何音视频内容。所展示、播放的内容均来自第三方公开接口或网络地址，版权归原权利人所有。本软件不保证相关内容的合法性、准确性、完整性与可用性，也不对内容承担任何责任。
+
+四、使用限制
+请于下载或体验后 24 小时内自行删除本软件。不得将本软件用于商业用途、二次分发、付费传播或任何违法违规用途。因下载、安装、使用本软件产生的一切后果与法律责任，由使用者自行承担。
+
+五、权利通知
+如权利人认为本软件或其功能侵犯了您的合法权益，请通过项目仓库 Issues（https://github.com/jiaguoliang2022/hongguo）联系，我们将在核实后及时处理，包括但不限于移除相关功能或停止分发。
+
+六、无担保
+本软件按“现状”提供，不对可用性、稳定性、无错误、无中断作任何明示或默示担保。因使用或无法使用本软件造成的任何直接或间接损失，开发者不承担责任。
+
+七、条款变更
+本声明可能随版本更新调整，更新后随新版本一并生效。
+
+继续使用本软件，即表示你已阅读、理解并同意上述全部条款。
+""".trimIndent()
+
 class MainActivity : Activity() {
     private val bg get() = TvStyle.background
     private val surface get() = TvStyle.surface
@@ -434,6 +462,19 @@ class MainActivity : Activity() {
     private var deferredWork: DeferredUi? = null
     private var initialCatalogPending = true
     private var restoreStoppedPage = false
+    // 数据还没加载完就按返回：先记下来，等加载完只做「回到发现」，绝不直接退到桌面。
+    private var backWhileLoading = false
+    // 冷启动/重建时，系统会先把上一张任务快照（可能是详情页）盖在屏幕上，
+    // 这时按返回打到的是还没画出来的新实例，直接退后台就等于「从详情页一路退到桌面」。
+    // 首帧真正画出来之前，返回键先吞掉。
+    private var startupVeilPending = true
+    // 冷启动（新进程/新实例）后的第一次返回只负责「落回发现」，不退后台：
+    // 杀进程重进时系统会先盖着上一张详情页快照，这时一按返回就退桌面，看起来像详情页的返回失效。
+    private var coldStartFirstBack = false
+    // 手机在「发现」页再按返回：第一次只提示「再按一次返回退出」，2 秒内第二次直接退出进程，
+    // 不再 moveTaskToBack 缩到后台（用户反馈缩后台等于「退不干净」）。
+    private var exitBackAt = 0L
+    private val exitBackWindowMs = 2000L
     private var pendingDetail: Series? = null
     // 仅在当前详情中保留云端续播信息，并按账号会话隔离，不预先导入本机历史。
     private var detailCloudProgress: CloudProgress? = null
@@ -666,6 +707,11 @@ class MainActivity : Activity() {
     private var screen = "catalog"
     private var tab = 0
     private var exitConfirmDialog: Dialog? = null
+    /** 长按返回键退出的延时任务，松手即取消。 */
+    private val longBackExitRunnable = Runnable {
+        if (!library.longBackExit || phoneUi() || screen != "catalog" || tab != 0) return@Runnable
+        exitApp()
+    }
     /** 电视首页「小智 AI」胶囊：连上智能体后变绿。 */
     private var aiEntryChip: View? = null
     private var xiaozhiOnline = false
@@ -1075,6 +1121,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        coldStartFirstBack = state == null
         CrashLog.install(this)
         readOfflineIntent(intent)
         pendingReservationSeriesId = ReservationCenter.openSeriesId(intent)
@@ -1097,6 +1144,17 @@ class MainActivity : Activity() {
         contentHost.setBackgroundColor(TvStyle.background)
         contentHost.addView(root, FrameLayout.LayoutParams(-1, -1))
         setContentView(contentHost)
+        contentHost.viewTreeObserver.addOnPreDrawListener(
+            object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    startupVeilPending = false
+                    runCatching {
+                        contentHost.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    return true
+                }
+            },
+        )
         // Android 15 起 targetSdk 35+ 会强制 edge-to-edge，decorFits 不再生效。
         // 这里按真实导航栏 inset 给内容留出底部安全区，避免底栏和系统三键/手势条重叠。
         ViewCompat.setOnApplyWindowInsetsListener(contentHost) { view, insets ->
@@ -1302,8 +1360,10 @@ class MainActivity : Activity() {
     // 本机记录加载成功后才展示内容；失败时保留错误并在前台提供重试入口。
     private fun loadLibrary() {
         libraryLoadError = null
+        backWhileLoading = false
         library.loadAsync(
             onFailure = { problem ->
+                backWhileLoading = false
                 if (!isDestroyed) {
                     libraryLoadError = problem
                     if (foreground) showLibraryError(problem)
@@ -1320,6 +1380,11 @@ class MainActivity : Activity() {
                 refreshAccountSection()
                 maybeAutoSync()
                 favoriteMonitor.check()
+                // 加载期间按过返回：只处理「详情/选集 → 发现」这一层，不在发现页再退一次。
+                if (backWhileLoading) {
+                    backWhileLoading = false
+                    if (screen == "detail" || collection != null) goBack()
+                }
             }
         }
     }
@@ -1483,6 +1548,8 @@ class MainActivity : Activity() {
 
     // 导航按钮的点击入口：记录当前栏目状态，再切换到目标栏目。
     private fun switchTab(next: Int) {
+        // 页面一换，「再按一次返回退出」的计时就作废，避免隔了很久的一次返回直接退出。
+        exitBackAt = 0L
         if (next == 8 && !phoneUi() && library.defaultFullscreen && !directFeedSuppressed) {
             openFeedFullscreenDirect()
             return
@@ -5774,6 +5841,164 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun migrateName(): String = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "旧手机"
+
+    /** 旧手机：生成 6 位配对码并广播，等新手机在同一局域网拉取。 */
+    private fun showMigrateSend(anchor: View?) {
+        val address = NetworkCompat.lanAddress(NetworkCompat.manager(this))
+        if (address == null) {
+            Toast.makeText(this, "请让两台手机连到同一个 Wi-Fi", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val backup =
+            runCatching { LibraryBackup.encode(library.snapshot()) }.getOrNull().orEmpty()
+        if (backup.isBlank()) {
+            Toast.makeText(this, "本机没有可迁移的记录", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val code = (100_000..999_999).random().toString()
+        val panel =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(8))
+            }
+        panel.addView(text("配对码", 13f, TvStyle.muted))
+        panel.addView(
+            text(code, 36f, accent).apply {
+                typeface = TvType.strong
+                letterSpacing = 0.18f
+                setPadding(0, dp(4), 0, dp(12))
+            },
+        )
+        panel.addView(
+            text(
+                "1. 新手机打开 设置 → 数据与更新 → 换机迁移 · 我是新手机\n" +
+                    "2. 输入这 6 位码\n" +
+                    "3. 追剧进度、观看记录、收藏、稍后看、搜索和播放设置直接经局域网过去，不经过任何服务器",
+                13.5f,
+                TvStyle.muted,
+            ).apply { setPadding(0, 0, 0, dp(10)) },
+        )
+        val status = text("等待新手机连接…（同一 Wi-Fi，5 分钟内有效）", 13.5f, TvStyle.muted)
+        panel.addView(status)
+        val dialog =
+            AlertDialog.Builder(this)
+                .setTitle("换机迁移 · 我是旧手机")
+                .setView(ScrollView(this).apply { addView(panel) })
+                .setNegativeButton("关闭", null)
+                .create()
+        var server: MigrateServer? = null
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(if (isTouchUi()) -1 else dp(620), -2)
+            if (server != null) return@setOnShowListener
+            server =
+                runCatching {
+                    MigrateServer(
+                        address,
+                        migrateName(),
+                        code,
+                        backup,
+                        onPulled = {
+                            main.post {
+                                status.text = "已发送，请在新手机上确认合并"
+                                status.setTextColor(android.graphics.Color.rgb(34, 197, 94))
+                            }
+                        },
+                        onExpired = {
+                            main.post {
+                                if (dialog.isShowing) status.text = "配对码已过期，请关闭后重新生成"
+                            }
+                        },
+                    )
+                }.getOrNull()
+            if (server == null) status.text = "无法开启迁移服务，请检查网络后重试"
+        }
+        dialog.setOnDismissListener {
+            server?.close()
+            server = null
+        }
+        dialog.show()
+    }
+
+    /** 新手机：输入配对码 → 自动发现旧手机 → 拉取并按需合并。 */
+    private fun showMigrateReceive(anchor: View?, onChanged: () -> Unit) {
+        val panel =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(8))
+            }
+        val codeField =
+            EditText(this).apply {
+                hint = "6 位配对码"
+                textSize = UiType.snap(20f)
+                setTextColor(TvStyle.text)
+                setHintTextColor(TvStyle.muted)
+                setSingleLine(true)
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = TvVisual.row(this@MainActivity, false)
+                panel.addView(this, lp(-1, -2).apply { bottomMargin = dp(10) })
+            }
+        val status = text("在旧手机上打开「换机迁移 · 我是旧手机」，把上面的 6 位码填在这里。", 13.5f, TvStyle.muted)
+        panel.addView(status)
+        val dialog =
+            AlertDialog.Builder(this)
+                .setTitle("换机迁移 · 我是新手机")
+                .setView(ScrollView(this).apply { addView(panel) })
+                .setNegativeButton("取消", null)
+                .setPositiveButton("搜索旧手机", null)
+                .create()
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(if (isTouchUi()) -1 else dp(620), -2)
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
+                val code = codeField.text.toString().trim()
+                if (!MigrateClient.isValidCode(code)) {
+                    codeField.error = "请输入旧手机上的 6 位配对码"
+                    return@setOnClickListener
+                }
+                button.isEnabled = false
+                status.text = "正在搜索同一 Wi-Fi 下的旧手机…"
+                status.setTextColor(TvStyle.muted)
+                io.execute {
+                    val peers = runCatching { MigrateClient.discover() }.getOrNull().orEmpty()
+                    if (peers.isEmpty()) {
+                        main.post {
+                            button.isEnabled = true
+                            status.text = "没找到旧手机：确认它已打开「我是旧手机」页面，且两台手机连同一个 Wi-Fi"
+                        }
+                        return@execute
+                    }
+                    var result: Pair<BackupData?, String> = null to "连接失败"
+                    for (peer in peers) {
+                        result = MigrateClient.pull(peer, code)
+                        if (result.first != null) break
+                    }
+                    main.post {
+                        button.isEnabled = true
+                        val data = result.first
+                        if (data == null) {
+                            status.text = result.second
+                            return@post
+                        }
+                        dialog.dismiss()
+                        tvTools.confirm(
+                            "收到旧手机记录",
+                            "共 ${data.favorites.size} 部收藏、${data.history.size} 条观看记录、${data.later.size} 部稍后看、${data.searches.size} 条搜索。\n\n" +
+                                "继续会把它们合并进本机：收藏合并、观看位置取较新的那条，播放设置一并恢复；不会删除已下载的视频。",
+                            anchor,
+                        ) {
+                            library.restore(data, true)
+                            Toast.makeText(this, "换机迁移完成", Toast.LENGTH_SHORT).show()
+                            onChanged()
+                        }
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showWebDavConfig(anchor: View?, onSaved: () -> Unit) {
         val config = webDav.config()
         val panel =
@@ -6111,7 +6336,7 @@ class MainActivity : Activity() {
         group(
             listOf(
                 "数据与同步｜备份恢复、手机遥控、WebDAV 与账号" to { openSection(3) },
-                "关于与高级｜版本、软件更新、开源许可" to { openSection(5) },
+                "关于与高级｜版本、软件更新、开源许可与免责声明" to { openSection(5) },
             ),
         )
     }
@@ -6175,12 +6400,20 @@ class MainActivity : Activity() {
         val layout = if (phone) column() else row().apply { gravity = Gravity.TOP }
         parent.addView(layout, lp(-1, 0).apply { weight = 1f })
         val sidebar = column()
+        // 分类多到 6 个，1080p 电视一屏放不下；放进 ScrollView，遥控上下移动时自动滚动，
+        // 「内容与站源」「关于与高级」才不会掉到屏幕外点不到。
+        val sidebarHost = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            isFillViewport = false
+            clipToPadding = false
+            addView(sidebar, android.widget.FrameLayout.LayoutParams(-1, -2))
+        }
         if (phone) {
             sidebar.setPadding(dp(16), dp(8), dp(16), dp(4))
-            layout.addView(sidebar, lp(-1, -2))
+            layout.addView(sidebarHost, lp(-1, -2))
             phoneSettingsDetailHeader(sidebar, phoneSection ?: 0)
         } else {
-            layout.addView(sidebar, lp(dp(170), -1).apply { rightMargin = dp(22) })
+            layout.addView(sidebarHost, lp(dp(170), -1).apply { rightMargin = dp(22) })
         }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false }
         val content = column().apply {
@@ -6343,6 +6576,24 @@ class MainActivity : Activity() {
                             selected = hideOptions.indexOf(library.playerAutoHideSeconds)
                                 .coerceAtLeast(0),
                         )
+                    }
+                    section("遥控与按键")
+                    val menuActions = listOf("弹出剧集面板", "开关弹幕", "不响应")
+                    lateinit var menuKey: TextView
+                    menuKey = setting("菜单键动作  ·  ${menuActions[library.menuKeyAction]}") {
+                        tvTools.choose(
+                            "菜单键动作",
+                            menuActions,
+                            menuKey,
+                            { choice ->
+                                library.menuKeyAction = choice
+                                menuKey.text = "菜单键动作  ·  ${menuActions[choice]}"
+                            },
+                            selected = library.menuKeyAction,
+                        )
+                    }
+                    toggle("长按返回键直接退出（仅电视首页，默认关）", library.longBackExit) {
+                        library.longBackExit = it
                     }
                     section("播放与性能")
                     toggle("下一集预加载", library.preloadNext) { library.preloadNext = it }
@@ -6557,6 +6808,14 @@ class MainActivity : Activity() {
                                 render(3)
                             }
                         }
+                    lateinit var migrateSend: TextView
+                    migrateSend =
+                        setting("换机迁移 · 我是旧手机（发送）") { showMigrateSend(migrateSend) }
+                    lateinit var migrateReceive: TextView
+                    migrateReceive =
+                        setting("换机迁移 · 我是新手机（接收）") {
+                            showMigrateReceive(migrateReceive) { if (settingsGroup == 3) render(3) }
+                        }
                     content.addView(
                         text("WebDAV 同步", 17f).apply {
                             typeface = TvType.strong
@@ -6723,16 +6982,49 @@ class MainActivity : Activity() {
                 }
                 5 -> {
                     lateinit var about: TextView
-                    about = setting("关于唐三果") {
-                        tvTools.info("关于唐三果", "唐三果 · 非官方客户端\n基于 N3urda/hongguoTV\n功能同步：tsukiyo-zero/hongguoTV\n版本：${BuildConfig.VERSION_NAME}\n项目：https://github.com/N3urda/hongguoTV\n\n本应用与红果官方无隶属关系。", about)
+                    about = setting("关于唐三果  ·  ${BuildConfig.VERSION_NAME}") {
+                        tvTools.info(
+                            "关于唐三果",
+                            "唐三果（测试版）\n" +
+                                "版本：${BuildConfig.VERSION_NAME}（构建 ${BuildConfig.VERSION_CODE}）\n" +
+                                "包名：com.duanjuzhijia.shortplay\n\n" +
+                                "个人开发的非官方测试客户端，与红果短剧及其运营方无任何隶属、合作或授权关系。\n\n" +
+                                "项目仓库：https://github.com/jiaguoliang2022/hongguo\n" +
+                                "更新站：https://jiaguoliang2022.github.io/hongguo/\n" +
+                                "问题反馈：仓库 Issues\n\n" +
+                                "上游参考：N3urda/hongguoTV、tsukiyo-zero/hongguoTV、Amor5207/lvguo-core\n" +
+                                "（仅借鉴协议与播放实现，代码按 GPL-3.0 开源）",
+                            about,
+                        )
                     }
                     lateinit var updates: TextView
                     updates = setting("软件更新  ·  ${BuildConfig.VERSION_NAME}") {
                         updater.show(updates)
                     }
                     lateinit var license: TextView
-                    license = setting("开源许可") {
-                        tvTools.info("开源许可", "本原生版以 GPL-3.0 发布。\n内容协议与加密处理移植自 drpys（22261ad）。\nAndroidX Media3 / OkHttp：Apache-2.0\nKotlin：Apache-2.0\nBouncy Castle：MIT\n完整源码和许可证见 GitHub：N3urda/hongguoTV。", license)
+                    license = setting("开源许可与致谢") {
+                        tvTools.info(
+                            "开源许可与致谢",
+                            "本应用以 GPL-3.0 发布，完整源码：\n" +
+                                "https://github.com/jiaguoliang2022/hongguo\n\n" +
+                                "androidx.core 1.8.0 — Apache-2.0\n" +
+                                "AndroidX Media3（ExoPlayer / HLS / UI / Effect）1.8.0 — Apache-2.0\n" +
+                                "OkHttp 4.12.0 — Apache-2.0\n" +
+                                "ZXing core 3.5.3 — Apache-2.0\n" +
+                                "Kotlin 标准库 — Apache-2.0\n" +
+                                "Bouncy Castle bcprov 1.79 — MIT\n" +
+                                "jsoup 1.23.2 — MIT\n" +
+                                "Concentus（Opus 解码）1.0.2 — BSD-3-Clause\n" +
+                                "org.json 20240303 — Public Domain\n" +
+                                "FFmpeg（软解模块，来自 decoder-ffmpeg）— LGPL-2.1-or-later\n\n" +
+                                "协议与加密处理参考 drpys（22261ad）、N3urda/hongguoTV 等上游项目，在此致谢。\n" +
+                                "各组件版权归其原作者所有。",
+                            license,
+                        )
+                    }
+                    lateinit var disclaimer: TextView
+                    disclaimer = setting("免责声明") {
+                        tvTools.info("免责声明", DISCLAIMER_TEXT, disclaimer)
                     }
                     section("诊断")
                     val diagPrefs = getSharedPreferences("diag", 0)
@@ -11014,6 +11306,8 @@ class MainActivity : Activity() {
         startAtBeginning: Boolean = false,
         offlineEpisodeId: String? = null,
     ) {
+        // 用户已经主动进了详情页，冷启动那一次「返回只回发现」的保护就此失效。
+        coldStartFirstBack = false
         syncEntryChip?.visibility = View.GONE
         val trial = if (fromHome && resume) homeFeed?.currentPlayback(series.id) else null
         val trialEpisodeId = trial?.episodeId
@@ -15083,8 +15377,16 @@ class MainActivity : Activity() {
     }
 
     private fun goBack() {
+        if (startupVeilPending) {
+            // 首帧还没画出来：屏幕上多半还是任务快照，这时按返回不处理，避免「详情页直接退到桌面」。
+            android.widget.Toast.makeText(this, "正在打开，稍等一下", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         if (!library.isLoaded) {
-            finish()
+            // 冷启动/杀进程重进时，数据要几秒才读完。这时按返回如果直接 finish，
+            // 用户看到的就是「退到桌面」，与「任意页返回先回发现」不符。
+            // 记下这次返回，等加载完再按层级处理（详情/选集 → 发现）。
+            if (libraryLoadError != null) finish() else backWhileLoading = true
             return
         }
         if (screen == "catalog" && collection != null) {
@@ -15122,8 +15424,21 @@ class MainActivity : Activity() {
                     return
                 }
                 if (phoneUi()) {
-                    // 手机：退到后台，保留播放与页面状态，不销毁进程。
-                    moveTaskToBack(true)
+                    if (coldStartFirstBack) {
+                        // 刚冷启动就按返回：先稳稳落在发现页，再按一次才提示退出。
+                        coldStartFirstBack = false
+                        return
+                    }
+                    // 手机：第一次提示「再按一次返回退出」，2 秒内第二次直接真退出（结束进程、移出最近任务），
+                    // 不再缩到后台，避免用户以为软件没关掉。
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (exitBackAt > 0L && now - exitBackAt <= exitBackWindowMs) {
+                        exitBackAt = 0L
+                        exitApp()
+                    } else {
+                        exitBackAt = now
+                        android.widget.Toast.makeText(this, "再按一次返回退出", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                     return
                 }
                 // 电视：遥控器没有最近任务入口，弹确认框，默认焦点在「取消」。
@@ -15294,6 +15609,17 @@ class MainActivity : Activity() {
         // 返回键只做页面后退，并且在这里直接吃掉：不交给系统、焦点控件或
         // 任何“模式救援”分支，确保电视模式下按返回永远不会掉回手机布局。
         if (key == KeyEvent.KEYCODE_BACK) {
+            // 长按返回：仅在电视根页面、且设置里明确打开时才直接退出；默认关闭避免误触。
+            if (library.longBackExit && !phoneUi() && screen == "catalog" && tab == 0) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    if (event.repeatCount == 0) {
+                        main.removeCallbacks(longBackExitRunnable)
+                        main.postDelayed(longBackExitRunnable, 900)
+                    }
+                } else if (event.action == KeyEvent.ACTION_UP) {
+                    main.removeCallbacks(longBackExitRunnable)
+                }
+            }
             if (event.action == KeyEvent.ACTION_UP) handleBackRequest()
             return true
         }
@@ -15311,9 +15637,21 @@ class MainActivity : Activity() {
         }
         if (screen == "player") {
             if (key == KeyEvent.KEYCODE_MENU) {
+                // 菜单键动作可在 设置 → 播放设置 → 遥控与按键 里改，默认弹剧集面板。
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
                     !playerModalOpen() && !playerControlsOpen()
-                ) showPanel()
+                ) {
+                    when (library.menuKeyAction) {
+                        1 -> {
+                            val next = !social.isEnabled()
+                            social.setEnabled(next)
+                            Toast.makeText(this, if (next) "弹幕已开启" else "弹幕已关闭", Toast.LENGTH_SHORT).show()
+                            showHud()
+                        }
+                        2 -> Unit
+                        else -> showPanel()
+                    }
+                }
                 return true
             }
             if (playerModalOpen()) {

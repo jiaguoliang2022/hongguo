@@ -166,6 +166,23 @@ class Library(context: Context) {
         }
     fun initialTab() = viewing.initialTab()
 
+    /** 遥控器菜单键在播放页的动作：0 剧集面板（默认） · 1 弹幕开关 · 2 不响应。 */
+    var menuKeyAction: Int
+        get() = prefs.getInt("menuKeyAction", 0).coerceIn(0, 2)
+        set(value) {
+            val next = value.coerceIn(0, 2)
+            if (next == menuKeyAction) return
+            put("menuKeyAction", next)
+        }
+
+    /** 长按返回键直接退出（只在电视根页面生效），默认关闭，避免误触。 */
+    var longBackExit: Boolean
+        get() = prefs.getBoolean("longBackExit", false)
+        set(value) {
+            if (value == longBackExit) return
+            put("longBackExit", value)
+        }
+
     private val homes = mutableMapOf<ContentType, CatalogPage>()
     private val homeSavedAt = mutableMapOf<ContentType, Long>()
     private var loading = false

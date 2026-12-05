@@ -28,7 +28,7 @@ internal class NoticeCenter(
     private val urls = listOf(
         "https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/notice.json",
         "https://gh-proxy.com/https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/notice.json",
-        "https://ghfast.top/https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/notice.json",
+        "https://gh-proxy.org/https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/notice.json",
         "https://jiaguoliang2022.github.io/hongguo/notice.json",
     )
 
