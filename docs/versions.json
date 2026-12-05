@@ -470,6 +470,18 @@
       "sha256": "f41a7a782c278f006180c728b52029f81dc40e866177567c11ca8160f3088637",
       "apk": "santangguo-4.7.41.apk",
       "source": "santangguo-4.7.41-source.zip"
+    },
+    {
+      "versionName": "4.7.42",
+      "versionCode": 50061,
+      "tag": "tangsanguo-4.7.42",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "画面铺满加一次性自检提示，用于定位缩放不生效的环节",
+      "size": 34095371,
+      "sha256": "9553ba8472a8868e8bb787e93ab6cde9e286adcc1959f173f7f93af7585c59bd",
+      "apk": "santangguo-4.7.42.apk",
+      "source": "santangguo-4.7.42-source.zip"
     }
   ]
 }
