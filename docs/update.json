@@ -1,21 +1,21 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50031,
-  "versionName": "4.7.12",
+  "versionCode": 50032,
+  "versionName": "4.7.13",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.12：修「网站下载 / 在线更新失败」——剔除已失效的 ghfast.top、ghproxy.net 两路加速，换成实测可用的 gh-proxy.org、ghproxy.imciel.com、ghfile.geekertao.top；下载失败自动换到下一路线路，并在提示里说明是哪一路失败。",
+  "notes": "4.7.13：修「重进后按返回直接退到桌面」——冷启动或杀进程重进时数据要几秒才读完，这期间按返回不再关界面，而是等加载完回到发现页。",
   "apk": {
-    "name": "santangguo-4.7.12.apk",
-    "size": 34108789,
-    "sha256": "8879c034d42ed5f1fac8e820414399e629abcec0484998df64c055fecb74ff8f",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
+    "name": "santangguo-4.7.13.apk",
+    "size": 34108777,
+    "sha256": "2c54979e5c0b1e9b027bbeb56ffeaae7bef52028cec7fe432abae7d2ce0cc39e",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
     "mirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.12/santangguo-4.7.12.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk"
     ]
   }
 }

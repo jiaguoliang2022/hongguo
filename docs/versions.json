@@ -218,6 +218,18 @@
       "sha256": "8879c034d42ed5f1fac8e820414399e629abcec0484998df64c055fecb74ff8f",
       "apk": "santangguo-4.7.12.apk",
       "source": "santangguo-4.7.12-source.zip"
+    },
+    {
+      "versionName": "4.7.13",
+      "versionCode": 50032,
+      "tag": "tangsanguo-4.7.13",
+      "publishedAt": "2026-12-05",
+      "badge": "返回键边角修复",
+      "notes": "加载期按返回不再退到桌面 · 数据读完回发现页",
+      "size": 34108777,
+      "sha256": "2c54979e5c0b1e9b027bbeb56ffeaae7bef52028cec7fe432abae7d2ce0cc39e",
+      "apk": "santangguo-4.7.13.apk",
+      "source": "santangguo-4.7.13-source.zip"
     }
   ]
 }
