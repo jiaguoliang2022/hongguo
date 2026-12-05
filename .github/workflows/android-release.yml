@@ -1,0 +1,203 @@
+name: Android Release
+
+# 手动触发：填版本名 / 版本号 / 更新说明，自动编译签名、发布 Release、更新下载站清单。
+# 签名文件与密码走仓库 Secrets：KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: '版本名，例如 4.7.11'
+        required: true
+      versionCode:
+        description: '版本号，例如 50030'
+        required: true
+      notes:
+        description: '更新说明（一句话，会写进弹窗与 CHANGELOG）'
+        required: true
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('source/**/*.gradle.kts', 'source/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: 解出签名文件
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/clone.jks"
+
+      - name: 编译 release APK
+        env:
+          HONGGUOTV_VERSION_NAME: ${{ inputs.versionName }}
+          HONGGUOTV_VERSION_CODE: ${{ inputs.versionCode }}
+          HONGGUOTV_KEYSTORE: ${{ runner.temp }}/signing/clone.jks
+          HONGGUOTV_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          HONGGUOTV_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          HONGGUOTV_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --console=plain --no-daemon
+
+      - name: 收集产物
+        id: artifact
+        env:
+          VER: ${{ inputs.versionName }}
+        run: |
+          set -euo pipefail
+          SRC=source/app/build/platform/outputs/apk/release/app-release.apk
+          mkdir -p dist
+          OUT="dist/santangguo-${VER}.apk"
+          cp "$SRC" "$OUT"
+          SIZE=$(stat -c %s "$OUT")
+          SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "path=$OUT" >> "$GITHUB_OUTPUT"
+          echo "$VER $SIZE $SHA"
+
+      - name: 更新清单与更新记录
+        env:
+          VER: ${{ inputs.versionName }}
+          CODE: ${{ inputs.versionCode }}
+          NOTES: ${{ inputs.notes }}
+          SIZE: ${{ steps.artifact.outputs.size }}
+          SHA: ${{ steps.artifact.outputs.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          ver, code = os.environ['VER'], int(os.environ['CODE'])
+          notes, size, sha = os.environ['NOTES'], int(os.environ['SIZE']), os.environ['SHA']
+          tag = f"tangsanguo-{ver}"
+          today = datetime.date.today().isoformat()
+
+          upd = json.load(open('docs/update.json', encoding='utf-8'))
+          upd.update(versionCode=code, versionName=ver, notes=notes)
+          base = f"https://github.com/jiaguoliang2022/hongguo/releases/download/{tag}/santangguo-{ver}.apk"
+          upd['apk'] = {
+              'name': f"santangguo-{ver}.apk", 'size': size, 'sha256': sha,
+              'url': f"https://gh-proxy.com/{base}",
+              # 只放老版本白名单内的域名；新加速线路一律进 fastMirrors，
+              # 否则 4.7.11 及更早的客户端会整份判“更新信息格式不正确”。
+              'mirrors': [base],
+              'fastMirrors': [
+                  f"https://gh-proxy.org/{base}",
+                  f"https://ghproxy.imciel.com/{base}",
+                  f"https://ghfile.geekertao.top/{base}",
+              ],
+          }
+          json.dump(upd, open('docs/update.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+
+          vs = json.load(open('docs/versions.json', encoding='utf-8'))
+          vs['versions'] = [v for v in vs['versions'] if v['versionName'] != ver]
+          vs['versions'].append({
+              'versionName': ver, 'versionCode': code, 'tag': tag,
+              'publishedAt': today, 'badge': '自动构建', 'notes': notes,
+              'size': size, 'sha256': sha,
+              'apk': f"santangguo-{ver}.apk", 'source': f"santangguo-{ver}-source.zip",
+          })
+          json.dump(vs, open('docs/versions.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+
+          idx = open('docs/index.html', encoding='utf-8').read()
+          row = (f'          <tr><td>{ver}<span class="hbadge">自动构建</span></td>'
+                 f'<td class="note">{notes}</td>'
+                 f'<td><a href="https://github.com/jiaguoliang2022/hongguo/releases/tag/{tag}" target="_blank" rel="noopener">下载</a></td></tr>\n')
+          marker = '        <tbody id="historyBody">'
+          if marker in idx:
+              head, rest = idx.split(marker, 1)
+              nl = rest.index('\n') + 1
+              idx = head + marker + rest[:nl] + row + rest[nl:]
+          open('docs/index.html', 'w', encoding='utf-8').write(idx)
+
+          ch = open('docs/CHANGELOG.md', encoding='utf-8').read()
+          entry = f"## {ver}（{code}）· {today}\n\n- {notes}\n\n"
+          ch = ch.replace('## ', entry + '## ', 1) if '## ' in ch else ch + '\n' + entry
+          open('docs/CHANGELOG.md', 'w', encoding='utf-8').write(ch)
+          PY
+
+      - name: 提交清单 / 源码快照
+        env:
+          VER: ${{ inputs.versionName }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/update.json docs/versions.json docs/index.html docs/CHANGELOG.md
+          git commit -m "release ${VER}: 自动构建更新清单" || echo "清单无变化"
+          git push origin HEAD:main
+
+      - name: 打包源码快照
+        env:
+          VER: ${{ inputs.versionName }}
+        run: |
+          set -euo pipefail
+          OUT="dist/santangguo-${VER}-source.zip"
+          zip -qr "$OUT" source -x "source/build/*" "source/*/build/*" "source/.gradle/*" "source/keystore/*"
+          echo "source $(stat -c %s "$OUT")"
+
+      - name: 发布 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ inputs.versionName }}
+          NOTES: ${{ inputs.notes }}
+          SHA: ${{ steps.artifact.outputs.sha }}
+        run: |
+          set -e
+          TAG="tangsanguo-${VER}"
+          gh release create "$TAG" "dist/santangguo-${VER}.apk" "dist/santangguo-${VER}-source.zip" docs/update.json \
+            --title "唐三果 ${VER}" \
+            --notes "${NOTES}"$'\n\n'"sha256: ${SHA}"
+          gh release view "$TAG" --json assets --jq '.assets[].name'
+
+      - name: 校验三处清单
+        env:
+          VER: ${{ inputs.versionName }}
+        run: |
+          set -e
+          for i in 1 2 3; do
+            RAW=$(curl -sL "https://raw.githubusercontent.com/jiaguoliang2022/hongguo/main/docs/update.json")
+            REL=$(curl -sL "https://github.com/jiaguoliang2022/hongguo/releases/latest/download/update.json")
+            echo "raw: $(echo "$RAW" | python3 -c 'import json,sys;print(json.load(sys.stdin)["versionName"])')"
+            echo "release: $(echo "$REL" | python3 -c 'import json,sys;print(json.load(sys.stdin)["versionName"])')"
+            if echo "$RAW" | grep -q "\"$VER\"" && echo "$REL" | grep -q "\"$VER\""; then exit 0; fi
+            sleep 15
+          done
+          echo "清单校验未全部命中，请人工确认 Pages 缓存" >&2
+          exit 1
+
+      - name: 保存 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: santangguo-${{ inputs.versionName }}
+          path: dist/*.apk
