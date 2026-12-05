@@ -213,12 +213,17 @@ internal class DiscoveryScreen(
             isFocusable = !context.touchUi()
             isClickable = true
             setPadding(dp(10), dp(6), dp(10), dp(6))
-            minHeight = dp(32)
+            minHeight = dp(if (context.touchUi()) PhoneKit.CHIP_HEIGHT else 32)
             fun paint() {
                 val selected = chosen()
                 isSelected = selected
-                setTextColor(if (selected) TvStyle.accent else TvStyle.text)
-                background = TvStyle.card(context, hasFocus(), selected)
+                // 手机与排行榜、首页共用同一套胶囊：选中实心强调色 + 白字。
+                if (context.touchUi()) {
+                    PhoneKit.paintChip(this, selected, focused = hasFocus())
+                } else {
+                    setTextColor(if (selected) TvStyle.accent else TvStyle.text)
+                    background = TvStyle.card(context, hasFocus(), selected)
+                }
             }
             setOnFocusChangeListener { _, _ -> paint() }
             setOnClickListener { action() }
@@ -304,7 +309,7 @@ internal class DiscoveryScreen(
                                 )
                         }
                         .apply {
-                            if (group.type != "genre") {
+                            if (group.type != "genre" && !context.touchUi()) {
                                 minHeight = dp(32)
                                 setPadding(dp(8), dp(4), dp(8), dp(4))
                             }

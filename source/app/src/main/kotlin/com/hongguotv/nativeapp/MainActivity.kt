@@ -3905,7 +3905,7 @@ class MainActivity : Activity() {
                 val artwork =
                     ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = TvStyle.shape(context, TvStyle.raised, radius = 14)
+                        background = TvStyle.shape(context, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
                         clipToOutline = true
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }

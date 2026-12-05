@@ -277,13 +277,10 @@ internal class RankingScreen(
 
     private fun buildPhone() {
         setBackgroundColor(paper)
-        val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(4)) }
-        header.addView(phoneBack { exit() }, params(dp(44), dp(44)))
-        header.addView(label("排行榜", 24f, ink).apply { typeface = TvType.strong }, params(0, -2).apply { weight = 1f; leftMargin = dp(12) })
         lateinit var moreButton: View
-        moreButton = phoneDots { showPhoneMenu(moreButton) }
-        header.addView(moreButton, params(dp(44), dp(44)))
-        addView(header)
+        moreButton =
+            PhoneKit.action(activity, PhoneKit.dots(activity), "更多") { showPhoneMenu(moreButton) }
+        addView(PhoneKit.appBar(activity, "排行榜", { exit() }, listOf(moreButton)))
 
         phoneTabs = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -295,10 +292,7 @@ internal class RankingScreen(
         }
         addView(tabScroll, params(-1, dp(54)))
         RankBoard.entries.forEach { board ->
-            val tab = label(phoneBoardName(board), 14f, ink).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                isClickable = true
+            val tab = PhoneKit.chip(activity, phoneBoardName(board)).apply {
                 setOnClickListener {
                     if (state.board == board) return@setOnClickListener
                     state.select(board)
@@ -307,7 +301,7 @@ internal class RankingScreen(
                     maybeRefresh(board)
                 }
             }
-            phoneTabs.addView(tab, params(-2, dp(38)).apply { rightMargin = dp(8) })
+            phoneTabs.addView(tab, params(-2, dp(PhoneKit.CHIP_HEIGHT)).apply { rightMargin = dp(8) })
         }
         phoneNotice = label("正在读取榜单…", 12f, TvStyle.muted).apply {
             setPadding(dp(18), dp(2), dp(18), dp(6))
@@ -340,15 +334,7 @@ internal class RankingScreen(
         RankBoard.entries.forEachIndexed { index, board ->
             val tab = phoneTabs.getChildAt(index) as? TextView ?: return@forEachIndexed
             val selected = state.board == board
-            tab.isSelected = selected
-            tab.setTextColor(if (selected) TvStyle.onAccent else TvStyle.text)
-            tab.background =
-                TvStyle.shape(
-                    activity,
-                    if (selected) TvStyle.selection else TvStyle.surface,
-                    if (selected) Color.TRANSPARENT else TvStyle.outline,
-                    TvStyle.RADIUS_FULL,
-                )
+            PhoneKit.paintChip(tab, selected)
             tab.text = phoneBoardName(board) + if (state.isRefreshing(board)) " …" else ""
         }
     }
@@ -400,7 +386,7 @@ internal class RankingScreen(
         )
         val coverBox = FrameLayout(activity).apply {
             clipToOutline = true
-            background = TvStyle.shape(activity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_S)
+            background = TvStyle.shape(activity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
         }
         coverBox.addView(label(item.title.take(1), 18f, TvStyle.muted).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
         val image = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }

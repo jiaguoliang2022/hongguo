@@ -60,6 +60,8 @@ object TvStyle {
     const val RADIUS_L = 18
     const val RADIUS_XL = 22
     const val RADIUS_FULL = 999
+    /** 海报卡专用圆角：列表缩略图和网格大图同一档，不再 8/12/14/18 各一套。 */
+    const val RADIUS_POSTER = 16
 
     const val PAD_PHONE = 20
     const val PAD_TV = 24
