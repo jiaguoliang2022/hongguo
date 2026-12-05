@@ -581,6 +581,38 @@ fun main(args: Array<String>) {
         }
         return
     }
+    if (args.contains("--vvc")) {
+        // 某个剧集在电视上只剩 VVC（bytevc2）档。HGTV 1.4.1.4 在同款盒子上能播，
+        // 说明服务端在别的参数组合下会下发可解档。这里逐参数探同一集的档位编码。
+        val keyword = args.getOrNull(args.indexOf("--vvc") + 1)?.takeIf { !it.startsWith("--") } ?: "万妖图录传"
+        val session = PlaybackDeviceSession()
+        val repo = ContentRepository(playbackSession = session)
+        try {
+            val found = runCatching { repo.search(keyword) }.getOrElse { repo.searchAll(keyword) }
+            println("vvc search=${found.items.take(4).map { it.title to it.id }}")
+            val series = found.items.firstOrNull { it.title.contains(keyword) } ?: found.items.first()
+            val detail = repo.detail(series.id)
+            println("vvc series=${series.title}; episodes=${detail.episodes.size}")
+            val id = detail.episodes.getOrNull(2) ?: detail.episodes.first()
+            for (level in listOf(1, 3, 4, 5)) {
+                println("vvc level=$level; ${playerProbe(repo.http, session, id, level, PLAYER_HOST_PRIMARY)}")
+                Thread.sleep(700)
+            }
+            for (platform in listOf(1, 2, 3, 4, 8, 16)) {
+                println(
+                    "vvc platform=$platform; " +
+                        playerProbe(repo.http, session, id, 3, PLAYER_HOST_PRIMARY, platform = platform)
+                )
+                Thread.sleep(700)
+            }
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+            repository.http.connectionPool.evictAll()
+            repository.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
     if (args.contains("--tab-ua")) {
         // 2026-11-02 探针后续：bytevc2 供给按集锁定且参数无法改变。最后一条线索——服务端可能
         // 按 UA 版本号推断客户端 VVC 能力（71532=7.3.5.32 自带 VVC 解码器），旧版本 UA 可能
@@ -846,10 +878,11 @@ private fun playerProbe(
     level: Int,
     host: String,
     fresh: Boolean = false,
+    platform: Int = 1024,
 ): String {
     val identity = session.profile(http)
     val payload =
-        """{"biz_param":{"detail_page_version":0,"device_level":$level,"disable_digg_stat":false,"need_all_video_definition":true,"need_mp4_align":false,"use_os_player":false,"use_server_dns":false,"video_platform":1024},"mixed_video_id_map":{"1004":${org.json.JSONArray(listOf(episodeId))}}}"""
+        """{"biz_param":{"detail_page_version":0,"device_level":$level,"disable_digg_stat":false,"need_all_video_definition":true,"need_mp4_align":false,"use_os_player":false,"use_server_dns":false,"video_platform":$platform},"mixed_video_id_map":{"1004":${org.json.JSONArray(listOf(episodeId))}}}"""
             .toByteArray()
     val query =
         Signer.encode(identity.values + ("_rticket" to System.currentTimeMillis().toString()))

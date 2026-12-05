@@ -8,6 +8,14 @@ internal enum class VideoDecoderMode(val label: String) {
 }
 
 /** 手机 / 电视自适应：自动识别，或在设置里手动锁定。 */
+/** 播放中退出应用（按 Home / 切到后台）时怎么继续。 */
+internal enum class BackgroundPlaybackMode(val label: String) {
+    /** 缩成系统画中画小窗，画面继续，能边看边用别的应用。 */
+    PICTURE_IN_PICTURE("画中画"),
+    /** 只留声音（听书），不占屏幕，适合锁屏/后台听剧。 */
+    AUDIO_ONLY("听书"),
+}
+
 internal enum class DisplayMode(val label: String) {
     AUTO("自动识别"),
     TV("电视模式"),
@@ -41,6 +49,8 @@ internal data class ViewingPreferences(
     val autoHideControls: Boolean = true,
     /** 画质增强档位；默认“清晰增强”，可在播放设置里关掉。 */
     val videoEnhance: VideoEnhanceMode = VideoEnhanceMode.CLEAR,
+    /** 退出前台时继续播放的方式：画中画小窗 或 仅音频（听书）。 */
+    val backgroundPlayback: BackgroundPlaybackMode = BackgroundPlaybackMode.PICTURE_IN_PICTURE,
 ) {
     fun initialTab(): Int = startupPage
     companion object {
@@ -68,6 +78,9 @@ internal data class ViewingPreferences(
                 values["seamlessPlayback"] as? Boolean ?: true,
                 values["autoHideControls"] as? Boolean ?: true,
                 VideoEnhanceMode.fromPreference(values["videoEnhance"] as? String),
+                BackgroundPlaybackMode.entries
+                    .firstOrNull { it.name == values["backgroundPlayback"] }
+                    ?: BackgroundPlaybackMode.PICTURE_IN_PICTURE,
             )
         }
     }

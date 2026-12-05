@@ -21,6 +21,7 @@ internal class DiscoveryScreen(
         (DiscoverySelection, DiscoveryCursor?, (FilteredDiscoveryPage?, Throwable?) -> Unit) -> Unit,
 ) : LinearLayout(context) {
     private val types = LinearLayout(context)
+    private val title = TvTextView(context)
     private lateinit var header: LinearLayout
     private val groups = LinearLayout(context).apply { orientation = VERTICAL }
     private val scroll =
@@ -43,7 +44,12 @@ internal class DiscoveryScreen(
             expand(!state.expanded)
             toggleFocus()
         }
-    private val reset = button("重置") { change(DiscoverySelection()) }
+    private val reset =
+        button("重置") {
+            // 分区是从发现页带进来的，不算"筛选条件"；重置只清主题/设定/年份这些。
+            val genre = state.selection.values["genre"].orEmpty()
+            change(if (genre.isEmpty()) DiscoverySelection() else DiscoverySelection(mapOf("genre" to genre)))
+        }
     private val refresh = button("刷新") { request(null) }
     private val emptyState = TvEmptyState(context, "正在加载剧目", "稍候，即可按类型浏览")
     private val browser: ContinuousCatalogView
@@ -57,14 +63,26 @@ internal class DiscoveryScreen(
     private var serial = 0
     var navigationChanged: (() -> Unit)? = null
 
+    /** 分区（真人剧/漫剧/AI 剧）变了就通知外面改标题；重置成"全部类型"时传空。 */
+    var genreChanged: ((String?) -> Unit)? = null
+
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+
+    /**
+     * 从发现页某个分区点「查看全部 / 分区标题」进来时，标题就是那个分区名（真人剧/漫剧/AI 剧），
+     * 不能再写死成"找剧"——那样点进去一头雾水，不知道自己在看哪一类。
+     */
+    fun setTitle(text: String?) {
+        title.text = text?.takeIf { it.isNotBlank() } ?: "找剧"
+    }
 
     init {
         val restoredOffset = state.headerOffset
         orientation = VERTICAL
         val phone = context.touchUi()
         // 电视首屏默认收起筛选，先把六列海报多露几行；需要精细筛选时按“展开筛选”。
-        if (!phone) state.expanded = false
+        // 筛选默认收起：进来先看海报，要筛再展开。手机和电视一致。
+        state.expanded = false
         if (phone) setPadding(dp(16), 0, dp(16), 0)
         val bar = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         header = LinearLayout(context).apply {
@@ -72,18 +90,26 @@ internal class DiscoveryScreen(
             setBackgroundColor(TvStyle.background)
             setPadding(0, 0, 0, dp(8))
         }
-        header.addView(TvTextView(context).apply {
+        title.apply {
             text = "找剧"; textSize = UiType.snap(if (phone) 22f else 28f); setTextColor(TvStyle.text)
             typeface = TvType.strong
             setPadding(0, 0, 0, dp(8))
-        })
+        }
+        header.addView(title)
         if (phone) {
-            header.addView(types, LayoutParams(-1, -2))
-            val quick = LinearLayout(context).apply { gravity = android.view.Gravity.END }
-            listOf(toggle, reset, refresh).forEach { quick.addView(it) }
+            // 手机上不再摆"全部类型 / 真人剧 / 漫剧 / AI 剧"那一行：分区在发现页选，
+            // 进来只做筛选。"展开筛选 / 重置"左对齐贴在标题下，和分区名同一条竖线。
+            val quick = LinearLayout(context).apply {
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+            }
+            listOf(toggle, reset).forEach { quick.addView(it) }
             header.addView(quick, LayoutParams(-1, -2))
         } else {
-            bar.addView(types, LayoutParams(0, -2, 1f))
+            // 电视上"真人剧 / 漫剧 / AI 剧"是选剧的第一层入口，必须自己占一行、做大，
+            // 不能跟主题、设定这些筛选条件挤成一排小胶囊——遥控器根本点不准。
+            types.setPadding(0, dp(4), 0, dp(6))
+            header.addView(types, LayoutParams(-1, -2))
+            bar.gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
             bar.addView(toggle)
             bar.addView(reset)
             bar.addView(refresh)
@@ -262,14 +288,18 @@ internal class DiscoveryScreen(
         val available = canonicalGroups(state.groups)
         available.forEach { group ->
             val row = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-            if (group.type != "genre")
+            // 电视上「类型」是选剧的第一层入口（真人剧 / 漫剧 / AI 剧），单独给个
+            // "分类"标题，别和主题/设定这些细分条件混成一片，遥控器才找得到。
+            val genreRow = group.type == "genre" && !context.touchUi()
+            if (group.type != "genre" || genreRow)
                 row.addView(
                     TvTextView(context).apply {
-                        text = group.label
-                        textSize = UiType.snap(12f)
-                        setTextColor(TvStyle.muted)
+                        text = if (genreRow) "分类" else group.label
+                        textSize = UiType.snap(if (genreRow) 15f else 12f)
+                        setTextColor(if (genreRow) TvStyle.text else TvStyle.muted)
+                        if (genreRow) typeface = TvType.strong
                     },
-                    LayoutParams(dp(40), -2),
+                    LayoutParams(dp(if (genreRow) 54 else 40), -2),
                 )
             val choices = LinearLayout(context)
             val all = DiscoveryFilter("", "全部")
@@ -313,6 +343,15 @@ internal class DiscoveryScreen(
                                 minHeight = dp(32)
                                 setPadding(dp(8), dp(4), dp(8), dp(4))
                             }
+                            if (group.type == "genre" && !context.touchUi()) {
+                                // 大分类：字号和热区都放大，遥控器一眼看到、一按就中。
+                                textSize = UiType.snap(17f)
+                                minHeight = dp(42)
+                                minWidth = dp(96)
+                                gravity = android.view.Gravity.CENTER
+                                setPadding(dp(20), dp(8), dp(20), dp(8))
+                                typeface = TvType.strong
+                            }
                         }
                 controls[group.type to option.id] = chip
                 choices.addView(chip, LayoutParams(-2, -2).apply { rightMargin = dp(6) })
@@ -343,8 +382,11 @@ internal class DiscoveryScreen(
                 controls[group.type to "__all_options__"] = expand
                 row.addView(expand, LayoutParams(-2, -2).apply { leftMargin = dp(8) })
             }
-            if (group.type == "genre") types.addView(row, LayoutParams(-1, -2))
-            else groups.addView(row, LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
+            if (group.type == "genre") {
+                // 手机不显示类型这条（已在发现页分区里选过）；电视单独一整行给遥控器切类型。
+                if (!context.touchUi())
+                    types.addView(row, LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            } else groups.addView(row, LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
         val rows =
             available.map { group ->
@@ -462,17 +504,25 @@ internal class DiscoveryScreen(
         )
         browser.visibility = if (state.loaded) VISIBLE else GONE
         emptyState.visibility = if (state.loaded) GONE else VISIBLE
-        summary.text = selectionSummary()
+        val line = selectionSummary()
+        summary.text = line
+        summary.visibility = if (line.isBlank()) GONE else VISIBLE
     }
 
     private fun selectionSummary(): String {
+        val entries =
+            if (context.touchUi()) state.selection.values.filterKeys { it != "genre" }
+            else state.selection.values
         val selected =
-            state.selection.values
+            entries
                 .map { (type, id) ->
                     val group = state.groups.firstOrNull { it.type == type }
                     "${group?.label ?: DiscoverySelection.labels[type]}：${group?.options?.firstOrNull { it.id==id }?.label ?: id}"
                 }
                 .joinToString(" · ")
+        // 手机上没有任何筛选条件时不再写"全部类型 · 全部条件"：标题已经说明分区，
+        // 这句话只是噪音，占掉一行还让海报往下掉。
+        if (context.touchUi()) return selected
         return selected.ifEmpty { "全部类型 · 全部条件" }
     }
 
@@ -489,8 +539,10 @@ internal class DiscoveryScreen(
         state.loaded = false
         state.position = null
         state.expanded = true
-        if (focus?.first == "genre" || selection.values.isEmpty())
+        if (focus?.first == "genre" || selection.values.isEmpty()) {
+            genreChanged?.invoke(selection.values["genre"])
             state.groups = state.groups.filter { it.type == "genre" }
+        }
         showItems()
         renderFilters()
         focus?.let { controls[it]?.requestFocus() }

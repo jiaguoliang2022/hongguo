@@ -122,6 +122,54 @@ internal object MobilePlayback {
         return currentAppLadder(id, device, http, signer)
     }
 
+    /**
+     * VVC（bytevc2）锁定集的兜底：单集模型里的 video_list 全是本机解不了的编码时，
+     * 换到模型自带的 fallback_api，用 codec_type 重新协商一套可解档（1=bytevc1/HEVC、3=更低档）。
+     * HGTV 1.4.1.4 在同样的盒子上能播，差的就是这一步：它先按 codec_type 谈，而不是拿着
+     * 字节vc2 的清单硬解。
+     */
+    fun compatibleLadder(
+        id: String,
+        device: Map<String, String>,
+        http: OkHttpClient,
+        signer: MobilePlaybackSigner,
+        now: Long,
+    ): StreamLadder {
+        require(id.matches(Regex("[0-9]{1,30}")))
+        RequestScope.ensureActive()
+        val transport = http.newBuilder()
+            .cookieJar(CookieJar.NO_COOKIES)
+            .dispatcher(Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 4 })
+            .build()
+        var failure: Exception? = null
+        for (host in currentModelHosts.take(3)) {
+            RequestScope.ensureActive()
+            val text = try {
+                val request = singleModelRequest(id, device, host, now, signer)
+                fetchModelText(transport.newCall(request.build()))
+            } catch (problem: Exception) {
+                failure = problem
+                ""
+            }
+            if (text.isBlank()) continue
+            try {
+                val root = JSONObject(text)
+                PlaybackModels.checkStatus(root)
+                val data = root.optJSONObject("data") ?: continue
+                val entries = data.optJSONObject("1004") ?: data
+                val model = PlaybackModels.objectValue(entries.optJSONObject(id)?.opt("video_model"))
+                    ?: PlaybackModels.objectValue(data.opt("video_model"))
+                    ?: PlaybackModels.objectValue(data.optJSONObject("1004")?.optJSONObject(id)?.opt("video_model"))
+                    ?: continue
+                return compatibleLadder(model, transport)
+            } catch (problem: IOException) {
+                failure = problem
+            }
+        }
+        throw (failure as? PlaybackSourceException)
+            ?: PlaybackSourceException(PlaybackSourceException.Reason.NO_PLAYABLE_SOURCE)
+    }
+
     /** 2026-11-10 起站方关闭了 multi_video_model 这一族，旧客户端统一回 200 + 0 字节。 */
     private fun legacyLadder(
         id: String,

@@ -109,6 +109,14 @@ class Library(context: Context) {
             viewing = viewing.copy(defaultFullscreen = value)
             put("defaultFullscreen", value)
         }
+    /** 退出前台后的播放方式：画中画小窗 / 听书（仅音频）。 */
+    internal var backgroundPlayback: BackgroundPlaybackMode
+        get() = viewing.backgroundPlayback
+        set(value) {
+            if (value == viewing.backgroundPlayback) return
+            viewing = viewing.copy(backgroundPlayback = value)
+            put("backgroundPlayback", value.name)
+        }
     internal var videoDecoderMode: VideoDecoderMode
         get() = viewing.videoDecoderMode
         set(value) {

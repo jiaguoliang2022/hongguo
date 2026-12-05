@@ -1048,6 +1048,18 @@ constructor(
     fun shouldDeferPlaybackPrefetch(): Boolean = playbackSession.shouldDeferPlaybackPrefetch(clock())
 
     /** v5 model requests use the same anonymous registration across foreground and prefetch. */
+    /**
+     * 本机没有任何一档能解（典型是整集只有 bytevc2/VVC）时的兼容档位：走 fallback_api
+     * 按 codec_type 重新协商。失败按普通取流失败上抛，调用方保持原来的提示与跳集逻辑。
+     */
+    fun compatibleStreamLadder(id: String): StreamLadder =
+        RequestScope.withDeadline(System.nanoTime() + TimeUnit.SECONDS.toNanos(6)) {
+            val profile = playbackSession.existing() ?: playbackSession.profile(http)
+            MobilePlayback.compatibleLadder(
+                id, profile.values + ("cookie" to profile.cookie), http, MobilePlayback.signer, clock(),
+            )
+        }
+
     fun streamLadderWithCompatibility(
         id: String,
         metadataAhead: List<String> = emptyList(),

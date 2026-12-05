@@ -438,6 +438,9 @@ internal class CatalogPosterCard(context: Context) : LinearLayout(context) {
             ((resources.displayMetrics.widthPixels * .9f - 14 * density * 5) / 6 - 8 * density)
                 .coerceAtLeast(1f)
         val defaultHeight = (defaultWidth / TvStyle.POSTER_ASPECT).roundToInt()
+        // 圆角必须跟发现页一致：发现页是 16dp 圆角，这里以前是直角，一进分类页就像换了套 UI。
+        poster.background = TvStyle.shape(context, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
+        poster.clipToOutline = true
         poster.addView(image, FrameLayout.LayoutParams(-1, -1))
         addView(poster, LayoutParams(-1, defaultHeight))
         // Keep the original cover free of app labels.

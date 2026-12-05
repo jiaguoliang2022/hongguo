@@ -307,7 +307,21 @@ internal fun openStream(
                 throw error
             }
         }
-        if (ladder.renditions.isNotEmpty()) throw NoPlayableQualityException()
+        if (ladder.renditions.isNotEmpty()) {
+            // 整集只有本机解不了的编码（VVC/bytevc2）：先按 codec_type 向 fallback_api 重新
+            // 谈一套可解档，谈到了就正常播；谈不到才走"跳集/伴机"这条确定失败路径。
+            val compatible = runCatching { repository.compatibleStreamLadder(id) }.getOrNull()
+            if (compatible != null && compatible.renditions.isNotEmpty()) {
+                prepare(compatible)?.let { opened ->
+                    Log.i(
+                        "HongguoTV",
+                        "Compatible ladder opened codec=${opened.rendition?.codec} quality=${opened.rendition?.quality}",
+                    )
+                    return opened
+                }
+            }
+            throw NoPlayableQualityException()
+        }
         return null
     }
 

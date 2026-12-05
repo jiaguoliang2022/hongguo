@@ -370,8 +370,9 @@ class MainActivity : Activity() {
             "quality" -> {
                 val quality = body.getInt("value")
                 require(quality in PlaybackQuality.options)
-                if (library.maxQuality != quality || softwareQualityLimitedEpisode != null) {
-                    softwareQualityLimitedEpisode = null
+                if (library.maxQuality != quality || softwareQualityLimitedSeries != null) {
+                    softwareQualityLimitedSeries = null
+                    qualityPinnedByUser = true
                     library.maxQuality = quality
                     playEpisode(episodeIndex, currentPosition(), player?.playWhenReady ?: requestedAutoplay)
                 }
@@ -390,6 +391,9 @@ class MainActivity : Activity() {
 
     // 伴机兜底（bytevc2 锁定集）：会话与尝试标记随每次 playEpisode 重置。
     private var relayAttempted = false
+    // VVC（H.266）锁定集：电视/盒子没有任何解码器，重试和软解都没意义，只能往后跳。
+    private var vvcSkipFrom: Int? = null
+    private var vvcSkipCount = 0
     private var relaySessionId: String? = null
     private var relaySlowCount = 0
     private var relaySlowHintShown = false
@@ -485,6 +489,9 @@ class MainActivity : Activity() {
     companion object {
         const val EXTRA_OFFLINE_SERIES_ID = "offline_series_id"
         const val EXTRA_OFFLINE_EPISODE_ID = "offline_episode_id"
+
+        /** 宽度对不上时只补一次 recreate，避免任何情况下反复重建。 */
+        private val layoutWidthResynced = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     private var seasonGeneration = 0
@@ -828,7 +835,19 @@ class MainActivity : Activity() {
     private var lastOpenedMpvUrl: String? = null
     private var currentTiers: List<Rendition> = emptyList()
     private var autoDowngrades = 0
-    private var softwareQualityLimitedEpisode: String? = null
+    /**
+     * 因为"解码跟不上"临时降过清晰度的剧集。
+     *
+     * 以前按单集记：第一集 1080P 掉帧降到 720P，第二集又从头 1080P 再掉帧再降，
+     * 用户看到的就是"第一集 1080、第二集 720"来回跳。现在按整部剧记，一降到底、本剧内保持一致。
+     */
+    private var softwareQualityLimitedSeries: String? = null
+
+    /** 用户手动选过清晰度：之后只按他选的播，不再自动降级。 */
+    private var qualityPinnedByUser = false
+
+    /** "本机最高可播 xxP"这类提示，每部剧只说一次。 */
+    private var qualityNoticeSeries: String? = null
     private val stallGuard = PlaybackStallGuard()
     private var lastPlaybackDiagnosticAt = 0L
     private val tick =
@@ -1168,6 +1187,22 @@ class MainActivity : Activity() {
         contentHost.addView(root, FrameLayout.LayoutParams(-1, -1))
         setContentView(contentHost)
         installSplash()
+        // 切换界面模式（电视模式 ↔ 自动识别）会 recreate。个别机型重建后的第一轮里
+        // resources.displayMetrics 还留着上一屏（横屏电视）的宽度，用它算出来的海报会
+        // 被放大一倍、横向被裁。这里等真实布局出来对一次宽度，不一致就整页重建一次。
+        contentHost.viewTreeObserver.addOnGlobalLayoutListener(
+            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    val real = contentHost.width
+                    if (real <= 0) return
+                    contentHost.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    val reported = resources.displayMetrics.widthPixels
+                    if (real != reported && layoutWidthResynced.compareAndSet(false, true)) {
+                        recreate()
+                    }
+                }
+            },
+        )
         contentHost.viewTreeObserver.addOnPreDrawListener(
             object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
@@ -1767,6 +1802,7 @@ class MainActivity : Activity() {
         tabFocus[tab] = catalogFocus
         if (next == 6) { settingsGroup = 0; settingsPositions[0] = 0; phoneSettingsDetail = null }
         tab = next
+        if (next == 1) phoneGenreTitle = null
         main.post { updateSyncEntryChip() }
         val saved = tabState[next]
         page = saved?.page ?: 1
@@ -2366,6 +2402,12 @@ class MainActivity : Activity() {
             },
             )
             discoveryScreen = browser
+            browser.setTitle(phoneGenreTitle)
+            // 在找剧页里换类型（真人剧/漫剧/AI 剧）时标题跟着变，重置成全部类型就回到"找剧"。
+            browser.genreChanged = { genre ->
+                phoneGenreTitle = phoneGenres.firstOrNull { it.first == genre }?.second
+                browser.setTitle(phoneGenreTitle)
+            }
             browser.setSideEntry(nav[1])
             container.addView(browser, lp(-1, 0).apply { weight = 1f })
             nav.forEach { it.nextFocusDownId = browser.entry().id }
@@ -3579,6 +3621,9 @@ class MainActivity : Activity() {
     private val phoneGenres =
         listOf("short_play" to "真人剧", "comic_series" to "漫剧", "ai_series" to "AI 剧")
 
+    /** 找剧页标题：从某个分区点进来就记成分区名，从底部"找剧"进来为空（显示"找剧"）。 */
+    private var phoneGenreTitle: String? = null
+
     private val phoneGenreRows = mutableMapOf<String, List<Series>>()
     private val phoneGenreLoading = mutableSetOf<String>()
 
@@ -3630,7 +3675,26 @@ class MainActivity : Activity() {
         catalogScroll = scroll
         val list = column().apply { setPadding(0, 0, 0, dp(96)) }
         scroll.addView(list, lp(-1, -2))
-        body.addView(scroll, lp(-1, 0).apply { weight = 1f })
+        // 滚动区外面再套一层，专门用来托住"固定不滚"的顶部控件。
+        val stage = FrameLayout(this)
+        body.addView(stage, lp(-1, 0).apply { weight = 1f })
+        stage.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        val topScrim =
+            View(this).apply {
+                background =
+                    GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(Color.argb(170, 8, 7, 7), Color.argb(0, 8, 7, 7)),
+                    )
+            }
+        stage.addView(
+            topScrim,
+            FrameLayout.LayoutParams(-1, statusBarInset() + dp(88)).apply { gravity = Gravity.TOP },
+        )
+        stage.addView(
+            phoneDiscoverTopRow(),
+            FrameLayout.LayoutParams(-1, dp(58) + statusBarInset()).apply { gravity = Gravity.TOP },
+        )
 
         val items = catalog.filterNot { it.id in library.hidden() }
         if (items.isEmpty()) {
@@ -3796,6 +3860,9 @@ class MainActivity : Activity() {
         discoveryBrowser.loaded = false
         discoveryBrowser.position = null
         switchTab(1)
+        // 标题跟着分区走：真人剧点进来就是"真人剧"，不再是笼统的"找剧"。
+        phoneGenreTitle = phoneGenres.firstOrNull { it.first == genre }?.second
+        discoveryScreen?.setTitle(phoneGenreTitle)
     }
 
     /**
@@ -3858,14 +3925,29 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * 海报框：高度永远按自己量到的宽度算 3:4。
+     *
+     * 以前卡宽是建卡时用 displayMetrics.widthPixels 算死的。切换界面模式会 recreate 并重排，
+     * 那一刻 metrics 有时还是上一屏（电视横屏）的宽度，于是海报被算成两倍大、横向被裁掉。
+     * 现在宽度交给 LinearLayout 的 weight 均分，高度在 onMeasure 里按实际宽度算，跟屏幕方向无关。
+     */
+    internal class PosterBox(context: android.content.Context) : android.widget.FrameLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = (width / TvStyle.POSTER_ASPECT).roundToInt()
+            super.onMeasure(
+                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+            )
+        }
+    }
+
     /** 按手机列数铺一批剧卡，返回第一张卡用于焦点。 */
     private fun phoneAppendCards(list: LinearLayout, items: List<Series>): MutableList<View> {
         val columns = UiScale.phoneColumns(this)
         val gap = dp(10)
         val side = dp(16)
-        val cardWidthGrid =
-            ((resources.displayMetrics.widthPixels - side * 2 - gap * (columns - 1)) / columns)
-                .coerceAtLeast(dp(70))
         val firstCards = mutableListOf<View>()
         items.chunked(columns).forEach { lineItems ->
             val line = row().apply { gravity = Gravity.TOP; setPadding(side, 0, side, dp(12)) }
@@ -3882,7 +3964,9 @@ class MainActivity : Activity() {
                         clipToOutline = true
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }
-                card.addView(artwork, lp(-1, (cardWidthGrid / TvStyle.POSTER_ASPECT).roundToInt()))
+                val poster = PosterBox(this)
+                poster.addView(artwork, lp(-1, -1))
+                card.addView(poster, lp(-1, -2))
                 loadCover(artwork, item.cover)
                 card.addView(
                     text(item.title, 13.5f).apply {
@@ -3914,9 +3998,10 @@ class MainActivity : Activity() {
                 card.alpha = 0f
                 card.translationY = dp(10).toFloat()
                 card.animate().alpha(1f).translationY(0f).setDuration(200).start()
+                // 宽度用权重均分，不再依赖建卡瞬间的屏幕宽度。
                 line.addView(
                     card,
-                    lp(cardWidthGrid, -2).apply { rightMargin = if (index == lineItems.lastIndex) 0 else gap },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = if (index == lineItems.lastIndex) 0 else gap },
                 )
                 firstCards += card
             }
@@ -3925,55 +4010,16 @@ class MainActivity : Activity() {
         return firstCards
     }
 
-    /** 官方发现页顶部：整屏轮播图 + 标题/类型/简介 + 圆点 + 右上圆形入口。 */
-    private fun phoneBanner(parent: LinearLayout, items: List<Series>) {
-        val slides = items.take(5)
+    /**
+     * 发现页顶部那排控件（同步/小智/刷一刷/榜单/追剧日历）现在独立成一层，固定贴在状态栏下方。
+     *
+     * 以前它挂在横幅图片里，跟着 ScrollView 一起滚：手指一上滑，这排按钮就顶进状态栏被切掉。
+     * 现在它和滚动区井水不犯河水，只是压在横幅上方，滚动时纹丝不动。
+     */
+    private fun phoneDiscoverTopRow(): View {
         val inset = statusBarInset()
-        // 字号放大时 Banner 也要跟着长高，否则标题/简介会把底部信息顶出画面。
-        val base = if (tabletUi()) 380 else 430
-        val fontScale = resources.configuration.fontScale.coerceIn(1f, 1.3f)
-        val height = (dp((base * (0.65f + 0.35f * fontScale)).toInt())) + inset
-        val hero = FrameLayout(this)
-        parent.addView(hero, lp(-1, height))
-        val images = mutableListOf<ImageView>()
-        slides.forEach { item ->
-            val image =
-                ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    alpha = 0f
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }
-            hero.addView(image, FrameLayout.LayoutParams(-1, -1))
-            loadCover(image, item.cover)
-            images += image
-        }
-        val fade =
-            View(this).apply {
-                background =
-                    GradientDrawable(
-                        GradientDrawable.Orientation.BOTTOM_TOP,
-                        intArrayOf(Color.argb(255, 16, 14, 15), Color.argb(120, 16, 14, 15), Color.argb(0, 16, 14, 15)),
-                    )
-            }
-        hero.addView(
-            fade,
-            FrameLayout.LayoutParams(-1, (height * 0.72f).toInt()).apply { gravity = Gravity.BOTTOM },
-        )
-
         val topRow = row().apply { gravity = Gravity.END }
         topRow.setPadding(dp(16), dp(14) + inset, dp(16), 0)
-        val topScrim =
-            View(this).apply {
-                background =
-                    GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(Color.argb(120, 8, 7, 7), Color.argb(0, 8, 7, 7)),
-                    )
-            }
-        hero.addView(
-            topScrim,
-            FrameLayout.LayoutParams(-1, inset + dp(76)).apply { gravity = Gravity.TOP },
-        )
         fun circle(icon: Int, description: String, action: () -> Unit): FrameLayout =
             FrameLayout(this).apply {
                 background =
@@ -4080,7 +4126,44 @@ class MainActivity : Activity() {
             },
             lp(dp(44), dp(44)).apply { leftMargin = dp(8) },
         )
-        hero.addView(topRow, FrameLayout.LayoutParams(-1, dp(58) + inset).apply { gravity = Gravity.TOP })
+        return topRow
+    }
+
+    /** 官方发现页顶部：整屏轮播图 + 标题/类型/简介 + 圆点 + 右上圆形入口。 */
+    private fun phoneBanner(parent: LinearLayout, items: List<Series>) {
+        val slides = items.take(5)
+        val inset = statusBarInset()
+        // 字号放大时 Banner 也要跟着长高，否则标题/简介会把底部信息顶出画面。
+        val base = if (tabletUi()) 380 else 430
+        val fontScale = resources.configuration.fontScale.coerceIn(1f, 1.3f)
+        val height = (dp((base * (0.65f + 0.35f * fontScale)).toInt())) + inset
+        val hero = FrameLayout(this)
+        parent.addView(hero, lp(-1, height))
+        val images = mutableListOf<ImageView>()
+        slides.forEach { item ->
+            val image =
+                ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    alpha = 0f
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+            hero.addView(image, FrameLayout.LayoutParams(-1, -1))
+            loadCover(image, item.cover)
+            images += image
+        }
+        val fade =
+            View(this).apply {
+                background =
+                    GradientDrawable(
+                        GradientDrawable.Orientation.BOTTOM_TOP,
+                        intArrayOf(Color.argb(255, 16, 14, 15), Color.argb(120, 16, 14, 15), Color.argb(0, 16, 14, 15)),
+                    )
+            }
+        hero.addView(
+            fade,
+            FrameLayout.LayoutParams(-1, (height * 0.72f).toInt()).apply { gravity = Gravity.BOTTOM },
+        )
+
 
         val info = column().apply { setPadding(dp(16), 0, dp(16), dp(18)) }
         hero.addView(info, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
@@ -8758,22 +8841,28 @@ class MainActivity : Activity() {
                 content.addView(text("正在读取新剧…", 13f, soft).apply { setPadding(0, dp(20), 0, dp(20)) })
                 return
             }
+            // 海报统一成 3:4 + 16dp 圆角，和发现页、分类页完全一致；
+            // 以前这里写死 dp(142) 高度、8dp 圆角，一进来就和前两页对不上。
+            val posterGap = dp(8)
+            val posterWidth = ((resources.displayMetrics.widthPixels - dp(32) - posterGap * 2) / 3)
+                .coerceAtLeast(1)
+            val posterHeight = (posterWidth / TvStyle.POSTER_ASPECT).toInt()
             visible.chunked(3).forEach { group ->
                 val line = row().apply { setPadding(0, 0, 0, dp(14)) }
-                group.forEach { item ->
+                group.forEachIndexed { index, item ->
                     val cell = column().apply {
                         isClickable = true
                         setOnClickListener { open(item) }
                     }
                     val coverBox = FrameLayout(this).apply {
                         clipToOutline = true
-                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_S)
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
                     }
                     coverBox.addView(text(item.title.take(1), 18f, accent).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
                     val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
                     if (item.cover.isNotBlank()) loadCover(image, item.cover)
                     coverBox.addView(image, FrameLayout.LayoutParams(-1, -1))
-                    cell.addView(coverBox, lp(-1, dp(142)))
+                    cell.addView(coverBox, lp(-1, posterHeight))
                     cell.addView(
                         text(item.title, 12.5f, ink).apply {
                             maxLines = 2
@@ -8781,7 +8870,13 @@ class MainActivity : Activity() {
                             setPadding(0, dp(5), 0, 0)
                         },
                     )
-                    line.addView(cell, lp(0, -2).apply { weight = 1f; rightMargin = dp(8) })
+                    line.addView(
+                        cell,
+                        lp(0, -2).apply {
+                            weight = 1f
+                            if (index < group.lastIndex) rightMargin = posterGap
+                        },
+                    )
                 }
                 repeat(3 - group.size) {
                     line.addView(Space(this), lp(0, 1).apply { weight = 1f })
@@ -12179,6 +12274,32 @@ class MainActivity : Activity() {
             if (rowIndex >= 10) cell.nextFocusUpId = episodes[rowIndex - 10].id
         }
         lateinit var section: RelatedWorksView
+        // 制作方只是附属信息，读不到不该在详情页摆一行红字报错。后台静默补两次，
+        // 仍失败就把这一行收起；正片、选集、评论都不受影响。
+        fun loadProducerOnly(remaining: Int) {
+            Thread {
+                val result = runCatching { repository.producer(data.series.id) }
+                main.post {
+                    if (isDestroyed || screen != "detail" || detail?.series?.id != data.series.id) return@post
+                    result.fold(
+                        { producer ->
+                            production = producer
+                            producerButton.text =
+                                producer?.let { "制作方：${it.name} · 查看作品 ›" } ?: "制作方：暂无资料"
+                            producerButton.isEnabled = producer != null
+                            producerButton.visibility = if (producer == null) View.GONE else View.VISIBLE
+                        },
+                        {
+                            if (remaining > 0) {
+                                main.postDelayed({ loadProducerOnly(remaining - 1) }, 1500)
+                            } else {
+                                producerButton.visibility = View.GONE
+                            }
+                        },
+                    )
+                }
+            }.apply { isDaemon = true }.start()
+        }
         fun loadRelated(force: Boolean = false) {
             section.loading()
             work(
@@ -12201,12 +12322,10 @@ class MainActivity : Activity() {
                         production = producer
                         producerButton.text = producer?.let { "制作方：${it.name} · 查看作品 ›" } ?: "制作方：暂无资料"
                         producerButton.isEnabled = producer != null
-                    }, {
-                        producerButton.text = "制作方资料读取失败 · 重试"
-                        producerButton.isEnabled = true
-                    })
+                        producerButton.visibility = if (producer == null) View.GONE else View.VISIBLE
+                    }, { loadProducerOnly(2) })
                 },
-                { section.failed(); producerButton.text = "制作方资料读取失败 · 重试"; producerButton.isEnabled = true },
+                { section.failed(); producerButton.visibility = View.GONE },
             )
         }
         section =
@@ -12322,8 +12441,14 @@ class MainActivity : Activity() {
         autoDowngrade: Boolean = false,
         automaticNext: Boolean = false,
         recreateView: Boolean = false,
+        vvcSkip: Boolean = false,
     ) {
         lastOpenedMpvUrl = null
+        // 只有"用户自己点的这一集"才重置跳过记录；自动换集和 VVC 跳集沿用一轮。
+        if (!vvcSkip && !automaticNext) {
+            vvcSkipFrom = null
+            vvcSkipCount = 0
+        }
         val keepOverlayHidden = screen == "player" && !panel && hud.visibility != View.VISIBLE
         val seamlessNext = automaticNext && library.seamlessPlayback
         val restoreControls = automaticNext && !seamlessNext && panel && !playError
@@ -12374,9 +12499,12 @@ class MainActivity : Activity() {
             return
         }
         val requestedId = data.episodes[selectedIndex]
-        if (screen != "player" || softwareQualityLimitedEpisode != requestedId) softwareQualityLimitedEpisode = null
+        // 降级状态跟着"这部剧"走：同一部剧换集沿用，换到别的剧就恢复全局清晰度。
+        if (softwareQualityLimitedSeries != null && softwareQualityLimitedSeries != data.series.id)
+            softwareQualityLimitedSeries = null
         val requestedQuality = library.maxQuality
-        val maxQuality = if (softwareQualityLimitedEpisode == null) requestedQuality
+        val maxQuality =
+            if (softwareQualityLimitedSeries == null || qualityPinnedByUser) requestedQuality
             else minOf(requestedQuality, SoftwareVideoFallback.QUALITY_LIMIT)
         val prepareKey = "$requestedId:$maxQuality"
         // Retain a nearly completed prefetch while keeping most of the foreground deadline available.
@@ -13250,7 +13378,6 @@ class MainActivity : Activity() {
             automaticEpisodeAt = android.os.SystemClock.uptimeMillis()
         }
         episodeIndex = queuedEpisode
-        softwareQualityLimitedEpisode = null
         group = episodeIndex / 20
         queuedNext = null
         queuedHttp = null
@@ -13425,6 +13552,17 @@ class MainActivity : Activity() {
     private fun applyOpenedStream(opened: OpenedStream, maxQuality: Int) {
         quality = playedQualityLabel(opened, maxQuality)
         attemptedQuality = opened.rendition?.quality ?: 0
+        // 本集没有设备能吃下的高档位（常见于 1080P 只有 HEVC、电视又没硬解）：
+        // 每部剧只提示一次，免得用户以为设置不生效。
+        if (attemptedQuality in 1 until maxQuality) {
+            val seriesId = detail?.series?.id
+            if (qualityNoticeSeries != seriesId) {
+                qualityNoticeSeries = seriesId
+                main.post {
+                    if (screen == "player") showGestureHud("本机最高可播 ${attemptedQuality}P，已自动选择")
+                }
+            }
+        }
         currentTrack = opened.track
         currentRendition = opened.rendition
         currentTiers = opened.tiers
@@ -13436,6 +13574,7 @@ class MainActivity : Activity() {
     }
 
     private fun lowerSoftwareVideoQuality(p: ExoPlayer) {
+        if (qualityPinnedByUser) return
         if (player !== p || !p.isPlaying || attemptedQuality <= SoftwareVideoFallback.QUALITY_LIMIT) return
         val id = p.currentMediaItem?.mediaId ?: return
         val ticket = generation
@@ -13443,15 +13582,18 @@ class MainActivity : Activity() {
             if (player !== p || generation != ticket || !p.isPlaying || !foreground ||
                 !playbackReady || playError || waitingForFirstFrame || pendingSeek != null || pendingEpisodeTarget != null ||
                 playerModalOpen() || detail?.episodes?.getOrNull(episodeIndex) != id ||
-                p.currentMediaItem?.mediaId != id || softwareQualityLimitedEpisode == id
+                p.currentMediaItem?.mediaId != id ||
+                softwareQualityLimitedSeries == detail?.series?.id
             ) return@post
             val hasLowerTier = currentTiers.any {
                 it.quality in 1..SoftwareVideoFallback.QUALITY_LIMIT && CodecCapabilities.supports(it)
             }
             if (!hasLowerTier) return@post
 
-            softwareQualityLimitedEpisode = id
+            softwareQualityLimitedSeries = detail?.series?.id
             android.util.Log.i("HongguoTV", "Reducing software HEVC playback from ${attemptedQuality}P after sustained dropped frames")
+            // 不能悄悄改：用户设了 1080P 却看到 720P 会当成 bug，这里明说一句。
+            showGestureHud("${attemptedQuality}P 解码掉帧，本剧改用 ${SoftwareVideoFallback.QUALITY_LIMIT}P")
             playEpisode(episodeIndex, currentPosition(), p.playWhenReady)
         }
     }
@@ -13958,6 +14100,19 @@ class MainActivity : Activity() {
             attemptRelayPlayback(retryPosition, retryAutoplay)
             return
         }
+        // VVC 锁定集：本机不可能解出来，别把用户丢在错误页。自动往后找能播的集
+        // （最多跳过 3 集），首帧成功后明确告诉他跳过了哪几集。
+        if (noPlayableQuality) {
+            val data = detail
+            val nextIndex = episodeIndex + 1
+            if (data != null && nextIndex < data.episodes.size && vvcSkipCount < 3) {
+                if (vvcSkipFrom == null) vvcSkipFrom = episodeIndex
+                vvcSkipCount++
+                android.util.Log.i("HongguoTV", "Skipping VVC-only episode ${episodeIndex + 1}")
+                playEpisode(nextIndex, 0, retryAutoplay, vvcSkip = true)
+                return
+            }
+        }
         playError = true
         player?.pause()
         progressBar.visibility = View.GONE
@@ -13985,12 +14140,33 @@ class MainActivity : Activity() {
         val actions = row()
         controls.addView(actions)
         val retryButton = addButton(actions, "立即重试") { playEpisode(episodeIndex, retryPosition, retryAutoplay) }
-        if (decoding || noPlayableQuality) {
+        if (decoding) {
             // 解码类失败直接给一键软解，不再让用户去设置里翻两级；观看进度原样带回。
             addButton(actions, "软解重试") {
                 library.videoDecoderMode = VideoDecoderMode.SOFTWARE_ONLY
-                softwareQualityLimitedEpisode = null
+                softwareQualityLimitedSeries = null
+                qualityPinnedByUser = true
                 playEpisode(episodeIndex, retryPosition, retryAutoplay, recreateView = true)
+            }
+        }
+        if (noPlayableQuality) {
+            // VVC 没有软解可退，按钮只留真正有用的：往后跳、走伴机转码。
+            val data = detail
+            if (data != null && episodeIndex + 1 < data.episodes.size) {
+                addButton(actions, "跳到下一集") {
+                    playEpisode(episodeIndex + 1, 0, retryAutoplay, vvcSkip = true)
+                }
+            }
+            addButton(
+                actions,
+                if (relayStore.enabled) "伴机转码播放" else "设置伴机转码",
+            ) {
+                if (relayStore.enabled) {
+                    relayAttempted = false
+                    attemptRelayPlayback(retryPosition, retryAutoplay)
+                } else {
+                    showRelaySettings(retryButton)
+                }
             }
         }
         if (recovery.attempts == 0) retryButton.requestFocus()
@@ -14072,6 +14248,15 @@ class MainActivity : Activity() {
     // 只有真正输出首帧才清除恢复原因，READY 不代表屏幕已经出画面。
     private fun playbackFirstFrame() {
         waitingForFirstFrame = false
+        vvcSkipFrom?.let { from ->
+            val skipped = episodeIndex - from
+            if (skipped > 0) {
+                val range = if (skipped == 1) "第 ${from + 1} 集" else "第 ${from + 1}–${episodeIndex} 集"
+                showGestureHud("$range 用 VVC 编码本机解不了，已跳到第 ${episodeIndex + 1} 集")
+            }
+            vvcSkipFrom = null
+            vvcSkipCount = 0
+        }
         recoveryDisplayActive = false
         allowSlowRecovery = false
         waitForEmptyPlaybackModels = false
@@ -14912,20 +15097,30 @@ class MainActivity : Activity() {
             topMargin = dp(2)
         })
 
+        // 胶囊里一共 9 个按钮，以前写死 40dp：360dp 宽的机器（1080p/3x）算下来 386dp，
+        // 末尾的全屏直接顶出屏幕，上一集也被挤掉。这里按屏幕宽度反算单个按钮尺寸，
+        // 保证「上一集 … 全屏」一整个胶囊一定放得下。
+        val gap = dp(2)
+        val capsuleCount = 9
+        val available = resources.displayMetrics.widthPixels - dp(20)
+        val itemSize =
+            ((available - dp(8) - gap * capsuleCount) / capsuleCount).coerceIn(dp(30), dp(42))
+
         fun icon(key: String, title: String, width: Int, action: () -> Unit): PlaybackIconButton =
             PlaybackIconButton(this, key).apply {
                 text = title
                 tag = key
                 isFocusable = false
                 setOnClickListener { action() }
-                capsule.addView(this, LinearLayout.LayoutParams(dp(width), dp(width)).apply {
-                    rightMargin = dp(2)
+                // width 已经是像素（见 itemSize 的换算），这里不能再 dp() 一次，否则按钮会被放大三倍。
+                capsule.addView(this, LinearLayout.LayoutParams(width, width).apply {
+                    rightMargin = gap
                 })
             }
 
-        icon("prev", "上一集", 40) { playSelectedEpisode(episodeIndex - 1) }
+        icon("prev", "上一集", itemSize) { playSelectedEpisode(episodeIndex - 1) }
         val play =
-            icon("transport-play", if (requestedAutoplay) "暂停" else "播放", 42) {
+            icon("transport-play", if (requestedAutoplay) "暂停" else "播放", itemSize) {
                 val next = !(player?.playWhenReady ?: requestedAutoplay)
                 episodePanel?.dismiss()
                 requestPlayback(next)
@@ -14936,7 +15131,7 @@ class MainActivity : Activity() {
                 it.iconInk = Color.rgb(13, 16, 22)
                 it.background = TvStyle.shape(this@MainActivity, accent, radius = TvStyle.RADIUS_FULL)
             }
-        icon("next", "下一集", 40) { playSelectedEpisode(episodeIndex + 1) }
+        icon("next", "下一集", itemSize) { playSelectedEpisode(episodeIndex + 1) }
         lateinit var speed: TextView
         speed =
             text(PlaybackSpeed.label(player?.playbackParameters?.speed ?: library.playbackSpeed), 12f, Color.WHITE).apply {
@@ -14948,7 +15143,7 @@ class MainActivity : Activity() {
                 setOnClickListener { showSpeedPicker(this) }
             }
         speedChip = speed
-        capsule.addView(speed, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(2) })
+        capsule.addView(speed, LinearLayout.LayoutParams(itemSize, itemSize).apply { rightMargin = gap })
 
         lateinit var favorite: TextView
         favorite =
@@ -14961,7 +15156,7 @@ class MainActivity : Activity() {
             }
         playerFavoriteChip = favorite
         paintPlayerFavoriteChip()
-        capsule.addView(favorite, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(2) })
+        capsule.addView(favorite, LinearLayout.LayoutParams(itemSize, itemSize).apply { rightMargin = gap })
 
         val socialPrefs = getSharedPreferences("social", 0)
         lateinit var danmakuToggle: TextView
@@ -14988,20 +15183,20 @@ class MainActivity : Activity() {
                 }
             }
         paintDanmakuToggle()
-        capsule.addView(danmakuToggle, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(2) })
+        capsule.addView(danmakuToggle, LinearLayout.LayoutParams(itemSize, itemSize).apply { rightMargin = gap })
         lateinit var danmakuSettings: TextView
         // 沿用老位置：弹 = 弹幕开关，齿轮 = 弹幕设置。
         danmakuSettings =
-            icon("playback-settings", "弹幕设置", 40) { social.settings(danmakuSettings) }
+            icon("playback-settings", "弹幕设置", itemSize) { social.settings(danmakuSettings) }
         danmakuSettings.background = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 12)
         // 齿轮右边补一个三点：「更多设置」，清晰度/解码方式/画面模式/画质增强都在里面。
         // 以前这三样没有入口，用户在播放器里根本切不到画面模式。
         val playbackMore =
-            icon("playback-more", "更多设置", 40) { showPlaybackSettings(danmakuSettings) }
+            icon("playback-more", "更多设置", itemSize) { showPlaybackSettings(danmakuSettings) }
         playbackMore.background = TvStyle.shape(this@MainActivity, Color.TRANSPARENT, radius = 12)
         lateinit var fullscreen: TextView
         fullscreen =
-            icon("fullscreen", fullscreenLabel(), 40) { togglePlaybackOrientation() }
+            icon("fullscreen", fullscreenLabel(), itemSize) { togglePlaybackOrientation() }
         playerFullscreenChip = fullscreen
         (capsule.getChildAt(capsule.childCount - 1)?.layoutParams as? LinearLayout.LayoutParams)?.rightMargin = 0
 
@@ -15068,6 +15263,7 @@ class MainActivity : Activity() {
             "清晰度 ${library.maxQuality}P", "解码方式 ${library.videoDecoderMode.label}",
             "画面 ${library.frameMode.label}",
             "画质增强 ${library.videoEnhance.label}",
+            "后台继续 ${library.backgroundPlayback.label}",
             "定时 ${sleepTimer.label()}", "从头播放", "高级设置",
             "常驻播放进度 ${if (library.alwaysShowProgress) "开启" else "关闭"}",
             "播放信息",
@@ -15089,11 +15285,12 @@ class MainActivity : Activity() {
                     1 -> showVideoDecoderPicker(anchor, true)
                     2 -> showFramePicker(anchor, true)
                     3 -> showVideoEnhancePicker(anchor)
-                    4 -> showSleepPicker(anchor)
-                    5 -> { seekTo(0); hidePanel() }
-                    6 -> showAdvancedPlaybackSettings(anchor)
-                    7 -> { library.alwaysShowProgress = !library.alwaysShowProgress; updatePersistentProgress(); showPlaybackSettings(anchor) }
-                    8 -> {
+                    4 -> showBackgroundPlaybackPicker(anchor)
+                    5 -> showSleepPicker(anchor)
+                    6 -> { seekTo(0); hidePanel() }
+                    7 -> showAdvancedPlaybackSettings(anchor)
+                    8 -> { library.alwaysShowProgress = !library.alwaysShowProgress; updatePersistentProgress(); showPlaybackSettings(anchor) }
+                    9 -> {
                         val format = if (playbackReady) player?.videoFormat else null
                         val decoder = if (playbackReady) playerDiagnostics?.videoDecoder else null
                         tvTools.info("播放信息", playbackVideoInfo(quality, format, decoder), anchor)
@@ -15152,6 +15349,68 @@ class MainActivity : Activity() {
         else -> code
     }
 
+    /**
+     * 退出应用时继续播放的方式。
+     * 以前只有一条路：退到后台就用前台服务继续放声音（等于"听书"），没有画面，
+     * 再回到 App 也就回不到小窗。现在给一个明确开关，默认画中画。
+     */
+    private fun showBackgroundPlaybackPicker(anchor: TextView) {
+        val modes = BackgroundPlaybackMode.entries
+        val supported =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        tvTools.choose(
+            "后台继续播放",
+            modes.map { mode ->
+                val note = if (mode == BackgroundPlaybackMode.PICTURE_IN_PICTURE && !supported) "（本机不支持）" else ""
+                mode.label + note
+            },
+            anchor,
+            { choice ->
+                library.backgroundPlayback = modes[choice]
+                main.post {
+                    if (screen == "player" && anchor.isAttachedToWindow) {
+                        applyPipAutoEnter()
+                        showGestureHud("退出应用后${modes[choice].label}")
+                        showPlaybackSettings(anchor)
+                    }
+                }
+            },
+            selected = modes.indexOf(library.backgroundPlayback),
+            onBack = { showPlaybackSettings(anchor) },
+        )
+    }
+
+    /** 按当前设置打开/关闭系统"回桌面自动进小窗"，免得两种模式互相抢。 */
+    private fun applyPipAutoEnter() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (pipActive) return
+        runCatching {
+            val builder = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9))
+                .setAutoEnterEnabled(
+                    library.backgroundPlayback == BackgroundPlaybackMode.PICTURE_IN_PICTURE &&
+                        screen == "player" && (player?.playWhenReady == true) && !playError,
+                )
+            setPictureInPictureParams(builder.build())
+        }
+    }
+
+    /**
+     * 按 Home 离开：选了画中画就顺手进小窗（Android 12 起系统也会按 autoEnter 自己进，
+     * 这里兜住 8–11 和部分定制 ROM）。选听书则什么都不做，保持原来的后台续播。
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (screen != "player" || playError || player == null) return
+        if (library.backgroundPlayback != BackgroundPlaybackMode.PICTURE_IN_PICTURE) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        if (pipRequested || pipActive || (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)) return
+        if (player?.playWhenReady != true) return
+        enterPlaybackPip()
+    }
+
     /** 画中画：播放中缩成小窗，可继续边看边用其它应用。 */
     private fun enterPlaybackPip() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -15164,7 +15423,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // 小窗可无缝缩放，并在回到桌面时自动进入，保持悬浮在最上层。
             builder.setSeamlessResizeEnabled(true)
-            builder.setAutoEnterEnabled(true)
+            builder.setAutoEnterEnabled(library.backgroundPlayback == BackgroundPlaybackMode.PICTURE_IN_PICTURE)
         }
         // 小窗不显示应用标题条，只保留视频和弹幕。
         playIntentBeforePip = player?.isPlaying == true || requestedAutoplay
@@ -15208,7 +15467,7 @@ class MainActivity : Activity() {
                 if (!inPlayer) {
                     anchor.text = "解码方式  ·  ${mode.label}"
                 } else if (screen == "player" && anchor.isAttachedToWindow) {
-                    softwareQualityLimitedEpisode = null
+                    softwareQualityLimitedSeries = null
                     playEpisode(episodeIndex, currentPosition(), player?.playWhenReady ?: requestedAutoplay, recreateView = true)
                 }
             }
@@ -15263,8 +15522,12 @@ class MainActivity : Activity() {
         val options = PlaybackQuality.options
         tvTools.choose("全局默认清晰度", options.map { "${it}P" }, anchor, { index ->
             val target = options[index]
-            val changed = library.maxQuality != target || (inPlayer && softwareQualityLimitedEpisode != null)
-            if (inPlayer) softwareQualityLimitedEpisode = null
+            val changed = library.maxQuality != target || (inPlayer && softwareQualityLimitedSeries != null)
+            if (inPlayer) {
+                // 用户自己选了清晰度，就按他选的来，别再自作主张往下调。
+                softwareQualityLimitedSeries = null
+                qualityPinnedByUser = true
+            }
             library.maxQuality = target
             if (anchor.tag != "playback-settings")
                 anchor.text = (if (inPlayer) "清晰度 " else "默认清晰度  ·  ") + "${target}P"
