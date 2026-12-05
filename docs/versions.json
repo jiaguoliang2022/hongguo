@@ -326,6 +326,18 @@
       "sha256": "14f76a10ee2e435e75e4bebb6cac78acceed087aca7fcddf969861bf11d6427b",
       "apk": "santangguo-4.7.29.apk",
       "source": "santangguo-4.7.29-source.zip"
+    },
+    {
+      "versionName": "4.7.30",
+      "versionCode": 50049,
+      "tag": "tangsanguo-4.7.30",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "详情页选集不再干等半秒：加内存与落盘缓存，最近看过的剧直接出选集；骨架按集数铺格不跳高度",
+      "size": 34102745,
+      "sha256": "9a0193eaa5bb8305082a4afe5ddea809a2713165fa827460818176d13d872e90",
+      "apk": "santangguo-4.7.30.apk",
+      "source": "santangguo-4.7.30-source.zip"
     }
   ]
 }

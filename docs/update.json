@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50048,
-  "versionName": "4.7.29",
+  "versionCode": 50049,
+  "versionName": "4.7.30",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "只保留纯黑单主题，强调色改正红；换新图标（玄黑+朱红唐）与电视横幅；开场动画改为落印",
+  "notes": "详情页选集不再干等半秒：加内存与落盘缓存，最近看过的剧直接出选集；骨架按集数铺格不跳高度",
   "apk": {
-    "name": "santangguo-4.7.29.apk",
-    "size": 34102742,
-    "sha256": "14f76a10ee2e435e75e4bebb6cac78acceed087aca7fcddf969861bf11d6427b",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
+    "name": "santangguo-4.7.30.apk",
+    "size": 34102745,
+    "sha256": "9a0193eaa5bb8305082a4afe5ddea809a2713165fa827460818176d13d872e90",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.30/santangguo-4.7.30.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.30/santangguo-4.7.30.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.29/santangguo-4.7.29.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.30/santangguo-4.7.30.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.30/santangguo-4.7.30.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.30/santangguo-4.7.30.apk"
     ]
   }
 }
