@@ -158,6 +158,18 @@
       "sha256": "8c8cf703a9a792e1f985a45bead8f65161b0e97dc3986ffc5c58cdeb3d735473",
       "apk": "santangguo-4.7.14.apk",
       "source": "santangguo-4.7.14-source.zip"
+    },
+    {
+      "versionName": "4.7.15",
+      "versionCode": 50034,
+      "tag": "tangsanguo-4.7.15",
+      "publishedAt": "2026-12-05",
+      "badge": "返回即退出",
+      "notes": "手机发现页返回改为再按一次退出 · 真退出并移出后台",
+      "size": 34108779,
+      "sha256": "556c6c0066d014c083d06b1ae4a3397240270568274140a4e2f53345a33f186b",
+      "apk": "santangguo-4.7.15.apk",
+      "source": "santangguo-4.7.15-source.zip"
     }
   ]
 }
