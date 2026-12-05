@@ -446,6 +446,18 @@
       "sha256": "26df516ac8148ea9947af1dcc4aef44e2c6f3d78a66e81b61b386c33159b500a",
       "apk": "santangguo-4.7.39.apk",
       "source": "santangguo-4.7.39-source.zip"
+    },
+    {
+      "versionName": "4.7.40",
+      "versionCode": 50059,
+      "tag": "tangsanguo-4.7.40",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "拉伸铺满一并修复：画面模式全部改为自算倍数，不再依赖播放器控件内部缩放",
+      "size": 34095375,
+      "sha256": "a0ec3e0174f008271fe920d86a0289dafd176ce75ee2ee9a1ab17abae7890368",
+      "apk": "santangguo-4.7.40.apk",
+      "source": "santangguo-4.7.40-source.zip"
     }
   ]
 }

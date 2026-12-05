@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50058,
-  "versionName": "4.7.39",
+  "versionCode": 50059,
+  "versionName": "4.7.40",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "修复竖屏等比铺满失效：不再依赖播放器内部缩放，改为按容器倍数放大画面",
+  "notes": "拉伸铺满一并修复：画面模式全部改为自算倍数，不再依赖播放器控件内部缩放",
   "apk": {
-    "name": "santangguo-4.7.39.apk",
-    "size": 34095362,
-    "sha256": "26df516ac8148ea9947af1dcc4aef44e2c6f3d78a66e81b61b386c33159b500a",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.39/santangguo-4.7.39.apk",
+    "name": "santangguo-4.7.40.apk",
+    "size": 34095375,
+    "sha256": "a0ec3e0174f008271fe920d86a0289dafd176ce75ee2ee9a1ab17abae7890368",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.40/santangguo-4.7.40.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.39/santangguo-4.7.39.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.40/santangguo-4.7.40.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.39/santangguo-4.7.39.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.39/santangguo-4.7.39.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.39/santangguo-4.7.39.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.40/santangguo-4.7.40.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.40/santangguo-4.7.40.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.40/santangguo-4.7.40.apk"
     ]
   }
 }
