@@ -323,11 +323,11 @@ footer a:hover{color:#fff}
         <h1>一个安装包<br>把短剧<em>搬上大屏</em></h1>
         <p class="lede">唐三果面向手机和电视做同一件事：找剧快、打开就播、看得清。追剧进度、预约、收藏在两端能接上，遥控器也不用学，手机上划两下就行；懒得动手，直接对小智说一句。</p>
         <div class="cta-row">
-          <a class="btn btn-primary" id="topDownload" href="#download">下载 Android 安装包 <small id="topVer">4.7.15</small></a>
+          <a class="btn btn-primary" id="topDownload" href="#download">下载 Android 安装包 <small id="topVer">4.7.16</small></a>
           <a class="btn btn-ghost" href="#start">先看怎么用</a>
         </div>
         <div class="meta">
-          <span>版本 <b id="mVer">4.7.15</b></span>
+          <span>版本 <b id="mVer">4.7.16</b></span>
           <span>大小 <b id="mSize">32.5 MB</b></span>
           <span>支持 <b>Android 6.0 及以上 · 电视盒子</b></span>
         </div>
@@ -560,13 +560,13 @@ footer a:hover{color:#fff}
         <h2>下载唐三果</h2>
         <p id="dlNote">当前版本，支持手机与电视盒子。安装包已签名，下载完成后可在系统里直接覆盖升级，收藏与观看记录保留。</p>
         <div class="dl-row">
-          <a class="btn btn-primary" id="dlPrimary" href="#">下载 APK <small id="dlVer">4.7.15</small></a>
+          <a class="btn btn-primary" id="dlPrimary" href="#">下载 APK <small id="dlVer">4.7.16</small></a>
           <a class="btn btn-ghost" id="dlMirror" href="#">备用线路</a>
           <a class="btn btn-ghost" href="https://github.com/jiaguoliang2022/hongguo/releases/latest" target="_blank" rel="noopener">历史版本</a>
         </div>
         <p class="dl-notes" id="dlNotes">本次更新：更新下载支持后台续传 · 云预约不再依赖登录 · 详情页去掉空白等待 · 弹幕设置移到右侧抽屉</p>
         <div class="dl-meta">
-          <span>版本 <b id="dlVer2">4.7.15</b></span>
+          <span>版本 <b id="dlVer2">4.7.16</b></span>
           <span>大小 <b id="dlSize">32.5 MB</b></span>
           <span>更新线路 5 条自动切换</span>
           <span>许可 GPL-3.0</span>
@@ -604,6 +604,7 @@ footer a:hover{color:#fff}
       <table class="history">
         <thead><tr><th>版本</th><th>更新内容</th><th>下载</th></tr></thead>
         <tbody id="historyBody">
+          <tr><td>4.7.16<span class="hbadge">换机迁移</span></td><td class="note">设置里新增「换机迁移」：旧手机出 6 位配对码，新手机同一 Wi-Fi 输入即整机搬走追剧进度、观看记录、收藏和播放设置</td><td><a href="https://github.com/jiaguoliang2022/hongguo/releases/tag/tangsanguo-4.7.16" target="_blank" rel="noopener">下载</a></td></tr>
           <tr><td>4.7.15<span class="hbadge">返回即退出</span></td><td class="note">手机「发现」页第一次返回提示「再按一次返回退出」，2 秒内再按一次直接退出并移出后台</td><td><a href="https://github.com/jiaguoliang2022/hongguo/releases/tag/tangsanguo-4.7.15" target="_blank" rel="noopener">下载</a></td></tr>
         <tr><td>4.7.14<span class="hbadge">更新修复</span></td><td class="note">不再写死下载域名白名单，老版本可一路升上来 · 关于/开源许可/免责声明</td><td><a href="https://github.com/jiaguoliang2022/hongguo/releases/tag/tangsanguo-4.7.14" target="_blank" rel="noopener">下载</a></td></tr>
           <tr><td>4.7.13<span class="hbadge">按键设置</span></td><td class="note">菜单键动作可选 · 长按返回退出（电视首页，默认关）· 加载期返回不再退桌面</td><td><a href="https://github.com/jiaguoliang2022/hongguo/releases/tag/tangsanguo-4.7.13" target="_blank" rel="noopener">下载</a></td></tr>
@@ -638,7 +639,7 @@ footer a:hover{color:#fff}
 
   function applyManifest(data) {
     if (!data || !data.apk) return;
-    var ver = data.versionName || '4.7.15';
+    var ver = data.versionName || '4.7.16';
     var size = mb(data.apk.size);
     ['topVer', 'mVer', 'dlVer', 'dlVer2'].forEach(function (id) {
       if ($(id)) $(id).textContent = ver;

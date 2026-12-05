@@ -170,6 +170,18 @@
       "sha256": "556c6c0066d014c083d06b1ae4a3397240270568274140a4e2f53345a33f186b",
       "apk": "santangguo-4.7.15.apk",
       "source": "santangguo-4.7.15-source.zip"
+    },
+    {
+      "versionName": "4.7.16",
+      "versionCode": 50035,
+      "tag": "tangsanguo-4.7.16",
+      "publishedAt": "2026-12-05",
+      "badge": "换机迁移",
+      "notes": "旧手机开「我是旧手机」出 6 位码 · 新手机同 Wi-Fi 输入即整机迁移 · 进度/记录/收藏/设置一次搬完",
+      "size": 34125164,
+      "sha256": "614db49692b1965808fd1e240e27703671dd321cc78fff5030ce962260dafaf2",
+      "apk": "santangguo-4.7.16.apk",
+      "source": "santangguo-4.7.16-source.zip"
     }
   ]
 }
