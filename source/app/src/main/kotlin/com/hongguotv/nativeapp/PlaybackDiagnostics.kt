@@ -7,6 +7,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime
+import com.hongguotv.core.Rendition
 
 internal data class ActiveVideoDecoder(val name: String, val hardwareAccelerated: Boolean, val softwareOnly: Boolean) {
     val typeLabel: String
@@ -18,7 +19,12 @@ internal data class ActiveVideoDecoder(val name: String, val hardwareAccelerated
 }
 
 @androidx.media3.common.util.UnstableApi
-internal fun playbackVideoInfo(quality: String, format: Format?, decoder: ActiveVideoDecoder?): String = buildString {
+internal fun playbackVideoInfo(
+    quality: String,
+    format: Format?,
+    decoder: ActiveVideoDecoder?,
+    tiers: List<Rendition> = emptyList(),
+): String = buildString {
     if (quality.isNotBlank()) appendLine("播放档位 $quality")
     if (format != null) {
         if (format.width > 0 && format.height > 0) appendLine("片源尺寸 ${format.width} × ${format.height}")
@@ -35,6 +41,15 @@ internal fun playbackVideoInfo(quality: String, format: Format?, decoder: Active
             appendLine(String.format(java.util.Locale.US, "实际码率 %.2f Mbps", mbps))
         }
         if (format.frameRate > 0f) appendLine(String.format(java.util.Locale.US, "帧率 %.0f fps", format.frameRate))
+    }
+    if (tiers.isNotEmpty()) {
+        // 这集到底下发了几档、分别是什么编码：判断“假清晰度”就看这一行。
+        val ladder = tiers.sortedBy { it.quality }.joinToString(" / ") { r ->
+            val q = if (r.quality > 0) "${r.quality}P" else "自动"
+            val size = if (r.width != null && r.height != null) " ${r.width}×${r.height}" else ""
+            "$q${size}${if (r.codec.isNotBlank()) "·${r.codec}" else ""}"
+        }
+        appendLine("本集可用档位 $ladder")
     }
     append(if (decoder == null) "解码器 尚未初始化" else "解码器 ${decoder.typeLabel} · ${decoder.name}")
 }

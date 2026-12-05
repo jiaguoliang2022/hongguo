@@ -835,6 +835,8 @@ class MainActivity : Activity() {
     private var lastOpenedMpvUrl: String? = null
     private var currentTiers: List<Rendition> = emptyList()
     private var autoDowngrades = 0
+    /** 控制条上的清晰度胶囊：永远显示“实际在播”的档位，不是设置里的目标值。 */
+    private var playerQualityChip: TextView? = null
     /**
      * 因为"解码跟不上"临时降过清晰度的剧集。
      *
@@ -13551,6 +13553,8 @@ class MainActivity : Activity() {
 
     private fun applyOpenedStream(opened: OpenedStream, maxQuality: Int) {
         quality = playedQualityLabel(opened, maxQuality)
+        // 胶囊跟着“实际播的”走：选了 1080P 但这集只给到 720P 时，不再显示 1080P 骗人。
+        playerQualityChip?.text = quality
         attemptedQuality = opened.rendition?.quality ?: 0
         // 本集没有设备能吃下的高档位（常见于 1080P 只有 HEVC、电视又没硬解）：
         // 每部剧只提示一次，免得用户以为设置不生效。
@@ -14891,6 +14895,7 @@ class MainActivity : Activity() {
         picture = chip(quality.ifBlank { "${library.maxQuality}P" }, "quality") {
             showQualityPicker(picture, true)
         }
+        playerQualityChip = picture
         lateinit var danmaku: TextView
         fun paintDanmakuChip() {
             val on = social.isEnabled()
@@ -15258,9 +15263,20 @@ class MainActivity : Activity() {
         }, 700)
     }
 
+    /** 设置里同时给出“目标”和“实际”，避免两个数字对不上被当成 bug。 */
+    private fun qualitySettingLabel(): String {
+        val actual = quality.trim()
+        val target = "${library.maxQuality}P"
+        return when {
+            actual.isBlank() || actual == target -> "清晰度 $target"
+            actual.contains(target) -> "清晰度 $target"
+            else -> "清晰度 $target · 实际 $actual"
+        }
+    }
+
     private fun showPlaybackSettings(anchor: TextView) {
         val options = mutableListOf(
-            "清晰度 ${library.maxQuality}P", "解码方式 ${library.videoDecoderMode.label}",
+            qualitySettingLabel(), "解码方式 ${library.videoDecoderMode.label}",
             "画面 ${library.frameMode.label}",
             "画质增强 ${library.videoEnhance.label}",
             "后台继续 ${library.backgroundPlayback.label}",
@@ -15293,7 +15309,7 @@ class MainActivity : Activity() {
                     9 -> {
                         val format = if (playbackReady) player?.videoFormat else null
                         val decoder = if (playbackReady) playerDiagnostics?.videoDecoder else null
-                        tvTools.info("播放信息", playbackVideoInfo(quality, format, decoder), anchor)
+                        tvTools.info("播放信息", playbackVideoInfo(quality, format, decoder, currentTiers), anchor)
                     }
                     audioEntry -> showAudioTrackPicker(anchor)
                     pipEntry -> enterPlaybackPip()
@@ -15520,7 +15536,12 @@ class MainActivity : Activity() {
 
     private fun showQualityPicker(anchor: TextView, inPlayer: Boolean) {
         val options = PlaybackQuality.options
-        tvTools.choose("全局默认清晰度", options.map { "${it}P" }, anchor, { index ->
+        // 本集服务端到底给了哪些档；没有的档直接标出来，别让用户选了 1080P 结果播的是 720P。
+        val available = currentTiers.map { it.quality }.filter { it > 0 }.toSet()
+        val labels = options.map { q ->
+            if (inPlayer && available.isNotEmpty() && q !in available) "${q}P（本集无）" else "${q}P"
+        }
+        tvTools.choose("全局默认清晰度", labels, anchor, { index ->
             val target = options[index]
             val changed = library.maxQuality != target || (inPlayer && softwareQualityLimitedSeries != null)
             if (inPlayer) {
@@ -15529,8 +15550,12 @@ class MainActivity : Activity() {
                 qualityPinnedByUser = true
             }
             library.maxQuality = target
-            if (anchor.tag != "playback-settings")
-                anchor.text = (if (inPlayer) "清晰度 " else "默认清晰度  ·  ") + "${target}P"
+            // 播放中不在这里写死档位文案：等真正取到流，胶囊按实际档位刷新。
+            if (!inPlayer && anchor.tag != "playback-settings")
+                anchor.text = "默认清晰度  ·  ${target}P"
+            if (inPlayer && available.isNotEmpty() && target !in available) {
+                showGestureHud("本集没有 ${target}P 档，按本集最高 ${available.max()}P 播放")
+            }
             if (inPlayer && changed)
                 playEpisode(episodeIndex, currentPosition(), player?.playWhenReady ?: requestedAutoplay)
         }, selected = options.indexOf(library.maxQuality),

@@ -27,6 +27,11 @@ internal fun interface MobilePlaybackSigner {
 
 internal object MobilePlayback {
     private const val PRIMARY_MODEL_HOST = "api5-normal-sinfonlinea.fqnovel.com"
+    /** 仅探针/排障用：强制 device_level，默认按正式链路（4）。 */
+    @Volatile var deviceLevelOverride: Int? = null
+    /** 仅探针用：显式请求 definition / codec_type。 */
+    @Volatile var definitionOverride: Int? = null
+    @Volatile var codecTypeOverride: Int? = null
     private val v5Signer = Signer(mobileV5 = true)
     val signer = object : MobilePlaybackSigner {
         override val currentAppProtocol = true
@@ -114,12 +119,13 @@ internal object MobilePlayback {
         signer: MobilePlaybackSigner,
         now: Long,
         host: String? = null,
+        allowHd: Boolean = true,
     ): StreamLadder {
         require(id.matches(Regex("[0-9]{1,30}")))
         RequestScope.ensureActive()
         val origin = host ?: PRIMARY_MODEL_HOST
         if (!signer.currentAppProtocol) return legacyLadder(id, device, http, signer, now, origin)
-        return currentAppLadder(id, device, http, signer)
+        return currentAppLadder(id, device, http, signer, allowHd)
     }
 
     /**
@@ -229,6 +235,7 @@ internal object MobilePlayback {
         device: Map<String, String>,
         http: OkHttpClient,
         signer: MobilePlaybackSigner,
+        allowHd: Boolean = true,
     ): StreamLadder {
         val transport = http.newBuilder()
             .cookieJar(CookieJar.NO_COOKIES)
@@ -261,7 +268,7 @@ internal object MobilePlayback {
             }
             if (text.isBlank()) continue
             try {
-                return parseCurrentModel(text, id, transport)
+                return parseCurrentModel(text, id, transport, allowHd)
             } catch (error: Exception) {
                 failure = error
             }
@@ -271,7 +278,7 @@ internal object MobilePlayback {
         val remoteText = remoteModelText(id, device, transport, owner)
         if (remoteText.isNotBlank()) {
             try {
-                return parseCurrentModel(remoteText, id, transport)
+                return parseCurrentModel(remoteText, id, transport, allowHd)
             } catch (error: Exception) {
                 failure?.addSuppressed(error)
             }
@@ -326,16 +333,21 @@ internal object MobilePlayback {
     ): Request.Builder {
         require(id.matches(Regex("[0-9]{1,30}")))
         RequestScope.ensureActive()
+        val level = deviceLevelOverride ?: 4
         val values = query(device, true) + linkedMapOf(
-            "video_id" to id, "video_id_type" to "0", "device_level" to "4",
+            "video_id" to id, "video_id_type" to "0", "device_level" to level.toString(),
             "need_all_video_definition" to "1", "need_mp4_align" to "0", "use_os_player" to "0",
             "video_platform" to "1024", "source" to "4", "from_video_id" to "",
             "_rticket" to now.toString(),
         )
         val url = "https://$host${PlaybackRouteConfig.SINGLE_MODEL_PATH}"
-            .toHttpUrl().newBuilder().apply { values.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
+            .toHttpUrl().newBuilder().apply {
+                values.forEach { (k, v) -> addQueryParameter(k, v) }
+                definitionOverride?.let { addQueryParameter("definition", it.toString()) }
+                codecTypeOverride?.let { addQueryParameter("codec_type", it.toString()) }
+            }.build()
         val payload = JSONObject()
-            .put("video_id", id).put("video_id_type", 0).put("device_level", 4)
+            .put("video_id", id).put("video_id_type", 0).put("device_level", level)
             .put("need_all_video_definition", true).put("need_mp4_align", false)
             .put("use_os_player", false).put("video_platform", 1024)
             .put("source", 4).put("from_video_id", "")
@@ -350,6 +362,19 @@ internal object MobilePlayback {
         signed.headers.forEach { (k, v) -> request.header(k, v) }
         request.post(bytes.toRequestBody("application/json; charset=utf-8".toMediaType()))
         return request
+    }
+
+    /** 排障用：原样取回单集模型文本，供探针统计每个档位为什么被丢弃。 */
+    internal fun debugModelText(
+        id: String,
+        device: Map<String, String>,
+        http: OkHttpClient,
+        now: () -> Long,
+    ): String {
+        val request = singleModelRequest(id, device, PRIMARY_MODEL_HOST, now(), signer)
+        return http.newCall(request.build()).execute().use { response ->
+            if (!response.isSuccessful) "HTTP ${response.code}" else response.body?.string().orEmpty()
+        }
     }
 
     private fun fetchModelText(call: okhttp3.Call): String =
@@ -367,7 +392,7 @@ internal object MobilePlayback {
         return source.readUtf8().takeIf { it.isNotBlank() }
     }
 
-    private fun parseCurrentModel(text: String, id: String, transport: OkHttpClient): StreamLadder {
+    private fun parseCurrentModel(text: String, id: String, transport: OkHttpClient, allowHd: Boolean = true): StreamLadder {
         val root = try { JSONObject(text) } catch (_: Exception) {
             throw PlaybackSourceException(PlaybackSourceException.Reason.INVALID_RESPONSE)
         }
@@ -383,7 +408,11 @@ internal object MobilePlayback {
             ?: throw PlaybackSourceException(PlaybackSourceException.Reason.NO_PLAYABLE_SOURCE)
         val rows = PlaybackModels.renditions(model)
         if (rows.isEmpty()) return compatibleLadder(model, transport)
-        return StreamLadder(rows)
+        // 单集模型默认只按 device_level 下发 720P；同一集在 fallback_api 里显式要
+        // definition=4 就能拿到 1920×1080（官方/FongMi 同机同源都是这个 1080）。
+        val top = rows.maxOf { it.quality }
+        val hd = if (!allowHd || top >= 1080) emptyList() else hdFallbackRows(model, transport, top)
+        return StreamLadder(if (hd.isEmpty()) rows else (hd + rows).distinctBy { it.quality })
     }
 
     private fun freshDevice(device: Map<String, String>): MutableMap<String, String> {
@@ -408,27 +437,62 @@ internal object MobilePlayback {
 
     /** App-provided VOD codec negotiation; no website or account headers. */
     private fun compatibleLadder(model: JSONObject, transport: OkHttpClient): StreamLadder {
-        val endpoint = PlaybackModels.fallback(model)
-            ?: throw PlaybackSourceException(PlaybackSourceException.Reason.NO_PLAYABLE_SOURCE)
-        for (codec in listOf("1", "3")) {
+        val rows = fetchFallbackRows(model, transport, listOf("1" to "4", "3" to "4", "1" to "7", "1" to "3", "3" to "3"))
+        if (rows.isEmpty()) throw PlaybackSourceException(PlaybackSourceException.Reason.NO_PLAYABLE_SOURCE)
+        return StreamLadder(rows)
+    }
+
+    /** 已取到的高清档缓存：同一集 30 分钟内不重复打 fallback_api。 */
+    private val hdFallbackCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Rendition>>>()
+
+    private fun hdFallbackRows(model: JSONObject, transport: OkHttpClient, current: Int): List<Rendition> {
+        if (current >= 1080) return emptyList()
+        val key = model.optString("video_id").ifEmpty { return emptyList() }
+        val now = System.currentTimeMillis()
+        hdFallbackCache[key]?.let { (at, rows) -> if (now - at < 30 * 60_000L) return rows }
+        val rows = runCatching {
+            fetchFallbackRows(model, transport, listOf("1" to "4", "3" to "4", "1" to "7"))
+        }.getOrDefault(emptyList()).filter { it.quality > current }
+        if (hdFallbackCache.size > 300) hdFallbackCache.clear()
+        hdFallbackCache[key] = now to rows
+        return rows
+    }
+
+    /**
+     * fallback_api 是模型自带的直取接口，auth 只签名 stream_type/force_fids，
+     * definition/codec_type 可以自由协商：definition=4 + codec_type=1 => 1080P H.265。
+     */
+    private fun fetchFallbackRows(
+        model: JSONObject,
+        transport: OkHttpClient,
+        attempts: List<Pair<String, String>>,
+    ): List<Rendition> {
+        val endpoint = PlaybackModels.fallback(model) ?: return emptyList()
+        val client = transport.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
+        for ((codec, definition) in attempts) {
             RequestScope.ensureActive()
-            val url = endpoint.toHttpUrl().newBuilder().setQueryParameter("codec_type", codec).build()
+            val url = endpoint.toHttpUrl().newBuilder()
+                .setQueryParameter("codec_type", codec)
+                .setQueryParameter("definition", definition)
+                .build()
             val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
-            val rows = RequestScope.execute(transport.newCall(request)) { response ->
-                if (!response.isSuccessful) throw PlaybackSourceException(PlaybackSourceException.Reason.HTTP_REJECTED, response.code)
-                val source = response.body?.source()
-                    ?: throw PlaybackSourceException(PlaybackSourceException.Reason.INVALID_RESPONSE)
-                source.request(2 * 1024 * 1024L + 1)
-                if (source.buffer.size > 2 * 1024 * 1024L) throw IOException("播放信息过大")
-                val root = try { JSONObject(source.readUtf8()) } catch (_: Exception) {
-                    throw PlaybackSourceException(PlaybackSourceException.Reason.INVALID_RESPONSE)
+            val rows = runCatching {
+                RequestScope.execute(client.newCall(request)) { response ->
+                    if (!response.isSuccessful) emptyList() else {
+                        val source = response.body?.source()
+                        if (source == null) emptyList() else {
+                            source.request(2 * 1024 * 1024L + 1)
+                            if (source.buffer.size > 2 * 1024 * 1024L) emptyList() else {
+                                val root = try { JSONObject(source.readUtf8()) } catch (_: Exception) { null }
+                                val data = root?.optJSONObject("video_info")?.optJSONObject("data")
+                                if (data == null) emptyList() else PlaybackModels.renditions(data)
+                            }
+                        }
+                    }
                 }
-                val data = root.optJSONObject("video_info")?.optJSONObject("data")
-                    ?: throw PlaybackSourceException(PlaybackSourceException.Reason.INVALID_RESPONSE)
-                PlaybackModels.renditions(data)
-            }
-            if (rows.isNotEmpty()) return StreamLadder(rows)
+            }.getOrDefault(emptyList())
+            if (rows.isNotEmpty()) return rows
         }
-        throw PlaybackSourceException(PlaybackSourceException.Reason.NO_PLAYABLE_SOURCE)
+        return emptyList()
     }
 }

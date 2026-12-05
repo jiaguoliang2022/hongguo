@@ -1070,8 +1070,10 @@ constructor(
             val profile = if (speculative) playbackSession.existing()
                 ?: throw IOException("播放设备尚未就绪") else playbackSession.profile(http)
             try {
-                MobilePlayback.ladder(id, profile.values + ("cookie" to profile.cookie), http, MobilePlayback.signer, clock())
-                    .also {
+                MobilePlayback.ladder(
+                    id, profile.values + ("cookie" to profile.cookie), http, MobilePlayback.signer, clock(),
+                    allowHd = !speculative,
+                ).also {
                         profile.recordPlayablePrimaryModel()
                         playbackSession.remember(profile)
                     }

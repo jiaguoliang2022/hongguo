@@ -285,8 +285,9 @@ internal fun openStream(
             return OpenedStream(null, null, emptyList(), null, it)
         }
     }
-    fun prepare(ladder: StreamLadder): OpenedStream? {
-        for (rendition in ladder.playbackOrder(maxQuality, supportsRendition)) {
+    fun prepare(ladder: StreamLadder, allowCompatible: Boolean = true): OpenedStream? {
+        val order = ladder.playbackOrder(maxQuality, supportsRendition)
+        for (rendition in order) {
             val video = RemoteVideo(http, rendition.toStreamInfo())
             try {
                 video.prepare(initialBytes)
@@ -307,12 +308,18 @@ internal fun openStream(
                 throw error
             }
         }
-        if (ladder.renditions.isNotEmpty()) {
-            // 整集只有本机解不了的编码（VVC/bytevc2）：先按 codec_type 向 fallback_api 重新
-            // 谈一套可解档，谈到了就正常播；谈不到才走"跳集/伴机"这条确定失败路径。
+        // 被编码挡掉的高档位：这集可能只给了 VVC 1080（本机解不了）而 720 是 H.264，
+        // 于是只播 720、用户设的 1080 形同虚设。HGTV 在同款盒子上能出真 1080，
+        // 说明向 fallback_api 按 codec_type 另谈一次能拿到可解的高档位。
+        val bestPlayable = order.firstOrNull()?.quality ?: 0
+        val blockedHigher =
+            ladder.renditions.any {
+                it.quality > bestPlayable && it.quality <= maxQuality && !supportsRendition(it)
+            }
+        if (allowCompatible && ladder.renditions.isNotEmpty() && (order.isEmpty() || blockedHigher)) {
             val compatible = runCatching { repository.compatibleStreamLadder(id) }.getOrNull()
             if (compatible != null && compatible.renditions.isNotEmpty()) {
-                prepare(compatible)?.let { opened ->
+                prepare(compatible, allowCompatible = false)?.let { opened ->
                     Log.i(
                         "HongguoTV",
                         "Compatible ladder opened codec=${opened.rendition?.codec} quality=${opened.rendition?.quality}",
@@ -320,8 +327,8 @@ internal fun openStream(
                     return opened
                 }
             }
-            throw NoPlayableQualityException()
         }
+        if (order.isEmpty()) throw NoPlayableQualityException()
         return null
     }
 

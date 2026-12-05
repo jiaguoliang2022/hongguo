@@ -22,7 +22,8 @@ object CodecCapabilities {
 
     fun init(context: Context) {
         if (prefs != null) return
-        val store = context.getSharedPreferences("native-decoder-lessons-v1", Context.MODE_PRIVATE)
+        // v2：v1 时期把竖屏 1080 误判成“不支持”并永久记住，升级后不再沿用这些结论。
+        val store = context.getSharedPreferences("native-decoder-lessons-v2", Context.MODE_PRIVATE)
         prefs = store
         lessons.restore(store.getStringSet("failures", emptySet()) ?: emptySet())
     }
@@ -60,10 +61,11 @@ object CodecCapabilities {
                     MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
                         !info.isEncoder &&
                             runCatching {
-                                    info
-                                        .getCapabilitiesForType(type)
-                                        .videoCapabilities
-                                        .isSizeSupported(width, height)
+                                    val caps = info.getCapabilitiesForType(type).videoCapabilities
+                                    // 竖屏短剧是 1080×1920：不少解码器按宽高分别比对，横竖一颠倒
+                                    // 就报“不支持”，结果 1080 档被丢掉、只剩 720。两个方向都试。
+                                    caps.isSizeSupported(width, height) ||
+                                        caps.isSizeSupported(height, width)
                                 }
                                 .getOrDefault(false)
                     }

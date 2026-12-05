@@ -3,6 +3,7 @@ package com.hongguotv.core
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 fun main(args: Array<String>) {
     val repository = if (args.contains("--http1")) ContentRepository(http = OkHttpClient.Builder()
@@ -470,6 +471,317 @@ fun main(args: Array<String>) {
         } finally {
             repo.http.connectionPool.evictAll()
             repo.http.dispatcher.executorService.shutdown()
+            repository.http.connectionPool.evictAll()
+            repository.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--hd-check")) {
+        val idx = args.indexOf("--hd-check")
+        val id = args.getOrNull(idx + 1) ?: error("用法: --hd-check <episodeId>")
+        val repo = ContentRepository()
+        val session = PlaybackDeviceSession()
+        try {
+            val profile = session.profile(repo.http)
+            val device = profile.values + ("cookie" to profile.cookie)
+            val modelText = MobilePlayback.debugModelText(id, device, repo.http) { System.currentTimeMillis() }
+            val root = org.json.JSONObject(modelText)
+            val raw = root.getJSONObject("data").opt("video_model")
+            val model = (raw as? org.json.JSONObject) ?: org.json.JSONObject(raw.toString())
+            val fb = model.optJSONObject("fallback_api")?.optString("fallback_api").orEmpty()
+            val url = fb.toHttpUrl().newBuilder().setQueryParameter("definition", "4").setQueryParameter("codec_type", "1").build()
+            val txt = repo.http.newCall(
+                okhttp3.Request.Builder().url(url).header("Accept", "application/json").build()
+            ).execute().use { it.body?.string().orEmpty() }
+            val data = org.json.JSONObject(txt).optJSONObject("video_info")?.optJSONObject("data")
+            val rows = data?.let { PlaybackModels.renditions(it) }.orEmpty()
+            println("dataKeys=${data?.keys()?.asSequence()?.toList()}")
+            println("rows=" + rows.joinToString { "${it.quality}/${it.codec}/${it.width}x${it.height}/key=${it.key != null}" })
+            val top = rows.maxByOrNull { it.quality } ?: return
+            val target: String = top.url
+            val headRequest = okhttp3.Request.Builder().url(target)
+                .header("Range", "bytes=0-262143")
+                .header("User-Agent", "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C)")
+                .build()
+            val head: ByteArray = repo.http.newCall(headRequest).execute().use { resp: okhttp3.Response ->
+                println("headStatus=${resp.code} range=${resp.header("Content-Range")}")
+                val bytes = resp.body?.bytes()
+                if (bytes == null) ByteArray(0) else bytes
+            }
+            println("headBytes=${head.size} ftyp=${head.size > 8 && String(head, 4, 4) == "ftyp"}")
+            val size = runCatching {
+                val headOnly = okhttp3.Request.Builder().url(target).head().build()
+                repo.http.newCall(headOnly).execute().use { resp: okhttp3.Response ->
+                    println("headCode=${resp.code} length=${resp.header("Content-Length")}")
+                    resp.header("Content-Length")?.toLongOrNull() ?: 0L
+                }
+            }.getOrDefault(0L)
+            if (size > 0) {
+                val tailRequest = okhttp3.Request.Builder().url(target)
+                    .header("Range", "bytes=${size - 65536}-${size - 1}").build()
+                val tail: ByteArray = repo.http.newCall(tailRequest).execute().use { resp: okhttp3.Response ->
+                    val bytes = resp.body?.bytes()
+                    if (bytes == null) ByteArray(0) else bytes
+                }
+                println("tailBytes=${tail.size} totalMB=${size / 1024 / 1024}")
+            }
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--fallback")) {
+        val idx = args.indexOf("--fallback")
+        val id = args.getOrNull(idx + 1) ?: error("用法: --fallback <episodeId>")
+        val repo = ContentRepository()
+        val session = PlaybackDeviceSession()
+        try {
+            val profile = session.profile(repo.http)
+            val device = profile.values + ("cookie" to profile.cookie)
+            val modelText = MobilePlayback.debugModelText(id, device, repo.http) { System.currentTimeMillis() }
+            val root = org.json.JSONObject(modelText)
+            val rawModel = root.getJSONObject("data").opt("video_model")
+            val model = (rawModel as? org.json.JSONObject) ?: org.json.JSONObject(rawModel.toString())
+            val fb = model.optJSONObject("fallback_api")?.optString("fallback_api").orEmpty()
+            println("fallbackUrl=${fb.take(160)}...")
+            val call = repo.http.newCall(
+                okhttp3.Request.Builder().url(fb)
+                    .header("User-Agent", "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C)")
+                    .build()
+            )
+            val body = call.execute().use { it.body?.string().orEmpty() }
+            if (args.contains("--sweep")) {
+                for (def in 1..7) for (codec in listOf(0, 1, 2, 3, 4)) {
+                    val probeUrl = fb.replace(Regex("definition=\\d+"), "definition=$def")
+                        .replace(Regex("codec_type=\\d+"), "codec_type=$codec")
+                    val txt = runCatching {
+                        repo.http.newCall(
+                            okhttp3.Request.Builder().url(probeUrl)
+                                .header("User-Agent", "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C)").build()
+                        ).execute().use { it.body?.string().orEmpty() }
+                    }.getOrElse { "" }
+                    val info = runCatching {
+                        val r = org.json.JSONObject(txt).optJSONObject("video_info")?.optJSONObject("data")
+                        val l = r?.opt("video_list")
+                        val rows: List<org.json.JSONObject> = when (l) {
+                            is org.json.JSONObject -> l.keys().asSequence().map { k -> l.getJSONObject(k) }.toList()
+                            is org.json.JSONArray -> (0 until l.length()).map { l.getJSONObject(it) }
+                            else -> emptyList()
+                        }
+                        rows.joinToString(",") { e ->
+                            "${e.optString("definition")}/${e.optInt("vwidth")}x${e.optInt("vheight")}/${e.optString("codec_type")}/b${e.optInt("bitrate")}"
+                        }.ifEmpty { "EMPTY(${txt.take(40)})" }
+                    }.getOrElse { "PARSE" }
+                    println("def=$def codec=$codec -> $info")
+                    Thread.sleep(300)
+                }
+                return
+            }
+            println("fbBytes=${body.length} head=${body.take(160)}")
+            val fbRoot = runCatching { org.json.JSONObject(body) }.getOrNull()
+            if (fbRoot != null) {
+                println("fbKeys=${fbRoot.keys().asSequence().toList()}")
+                val vi = fbRoot.optJSONObject("video_info")
+                val data = vi?.opt("data")
+                println("fbDataType=${data?.javaClass?.simpleName} dataKeys=${(data as? org.json.JSONObject)?.keys()?.asSequence()?.toList()}")
+                val list = (data as? org.json.JSONObject)?.opt("video_list")
+                val rows: List<org.json.JSONObject> = when (list) {
+                    is org.json.JSONObject -> list.keys().asSequence().map { k -> list.getJSONObject(k) }.toList()
+                    is org.json.JSONArray -> (0 until list.length()).map { list.getJSONObject(it) }
+                    else -> emptyList()
+                }
+                println("autoDef=${(data as? org.json.JSONObject)?.optString("auto_definition")} dataKeys=${(data as? org.json.JSONObject)?.keys()?.asSequence()?.toList()}")
+                println("fbEntries=${rows.size}")
+                for (e in rows) {
+                    val meta = e.optJSONObject("video_meta")
+                    println("  def=${meta?.optString("definition")}/${e.optString("definition")} " +
+                        "size=${e.optInt("vwidth")}x${e.optInt("vheight")}/${meta?.optInt("vwidth")}x${meta?.optInt("vheight")} " +
+                        "codec=${meta?.optString("codec_type")}/${e.optString("codec_type")} " +
+                        "enc=${e.optJSONObject("encrypt_info") != null} gear=${e.optString("gear_des_key")} " +
+                        "main=${e.optString("main_url").isNotEmpty()} keys=${e.keys().asSequence().toList()}")
+                }
+            }
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--def-series")) {
+        val idx = args.indexOf("--def-series")
+        val id = args.getOrNull(idx + 1) ?: error("用法: --def-series <episodeId>")
+        val repo = ContentRepository()
+        val session = PlaybackDeviceSession()
+        try {
+            val profile = session.profile(repo.http)
+            val device = profile.values + ("cookie" to profile.cookie)
+            for (codec in listOf<Int?>(null, 1, 3)) {
+                for (def in listOf<Int?>(null, 2, 3, 4, 5)) {
+                    MobilePlayback.codecTypeOverride = codec
+                    MobilePlayback.definitionOverride = def
+                    val text = runCatching {
+                        MobilePlayback.debugModelText(id, device, repo.http) { System.currentTimeMillis() }
+                    }.getOrElse { "ERR ${it.message}" }
+                    val desc = runCatching {
+                        val root = org.json.JSONObject(text)
+                        val d = root.optJSONObject("data")
+                        val raw = d?.opt("video_model")
+                        val m = (raw as? org.json.JSONObject) ?: raw?.let { org.json.JSONObject(it.toString()) }
+                        val list = m?.opt("video_list")
+                        val rows: List<org.json.JSONObject> = when (list) {
+                            is org.json.JSONObject -> list.keys().asSequence().map { k -> list.getJSONObject(k) }.toList()
+                            is org.json.JSONArray -> (0 until list.length()).map { list.getJSONObject(it) }
+                            else -> emptyList()
+                        }
+                        rows.joinToString(",") { e ->
+                            val meta = e.optJSONObject("video_meta")
+                            "${meta?.optString("definition")}/${e.optInt("vwidth")}x${e.optInt("vheight")}/${meta?.optString("codec_type")}"
+                        }.ifEmpty { "EMPTY(${text.take(60)})" }
+                    }.getOrElse { "PARSE(${text.take(60)})" }
+                    println("codec=$codec def=$def -> $desc")
+                    Thread.sleep(400)
+                }
+            }
+            MobilePlayback.definitionOverride = null
+            MobilePlayback.codecTypeOverride = null
+        } finally {
+            MobilePlayback.definitionOverride = null
+            MobilePlayback.codecTypeOverride = null
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--raw-model")) {
+        // 原样看单集模型里到底有几档、每档为什么被丢掉（只打印元数据，不打印地址）。
+        val idx = args.indexOf("--raw-model")
+        val id = args.getOrNull(idx + 1) ?: error("用法: --raw-model <episodeId>")
+        val repo = ContentRepository()
+        val session = PlaybackDeviceSession()
+        try {
+            val profile = session.profile(repo.http)
+            val text = MobilePlayback.debugModelText(id, profile.values + ("cookie" to profile.cookie), repo.http) { System.currentTimeMillis() }
+            println("bytes=${text.length}")
+            val root = runCatching { org.json.JSONObject(text) }.getOrNull()
+            if (root == null) { println(text.take(200)); return }
+            println("Code=${root.optInt("Code")}")
+            val data = root.optJSONObject("data")
+            val box = data?.optJSONObject("video_model_data") ?: data
+            println("dataSize=${data?.optInt("video_width")}x${data?.optInt("video_height")} disable_vsr=${data?.opt("disable_vsr")}")
+            val model = box?.opt("video_model")?.let {
+                (it as? org.json.JSONObject) ?: org.json.JSONObject(it.toString())
+            }
+            println("rootKeys=${root.keys().asSequence().toList()}")
+            println("dataKeys=${data?.keys()?.asSequence()?.toList()}")
+            println("boxKeys=${box?.keys()?.asSequence()?.toList()}")
+            println("rowKeys=${box?.optJSONObject(id)?.keys()?.asSequence()?.toList()}")
+            println("modelKeys=${model?.keys()?.asSequence()?.toList()}")
+            val list = model?.opt("video_list")
+            val entries = when (list) {
+                is org.json.JSONObject -> list.keys().asSequence().map { k -> k to list.getJSONObject(k) }.toList()
+                is org.json.JSONArray -> (0 until list.length()).map { i -> i.toString() to list.getJSONObject(i) }
+                else -> emptyList()
+            }
+            println("fallback=${model?.opt("fallback_api")?.toString()?.take(600)}")
+            println("debug=${root.opt("debug_info")?.toString()?.take(900)}")
+            println("vsrLabels=${model?.opt("pallas_vid_labels")?.toString()?.take(200)} duration=${model?.opt("video_duration")}")
+            println("entries=${entries.size}")
+            for ((name, e) in entries) {
+                val meta = e.optJSONObject("video_meta")
+                val enc = e.optJSONObject("encrypt_info")
+                println(
+                    "  [$name] def=${e.optString("quality_desc")}/${meta?.optString("definition")} " +
+                        "codec=${e.optString("codec_type")}/${meta?.optString("codec_type")} " +
+                        "size=${e.optInt("vwidth")}x${e.optInt("vheight")}/${meta?.optInt("vwidth")}x${meta?.optInt("vheight")} " +
+                        "gear=${e.optString("gear_des_key")} enc=${enc != null} encFlag=${enc?.opt("encrypt")} " +
+                        "spadeA=${e.optString("spade_a").isNotEmpty() || enc?.optString("spade_a").orEmpty().isNotEmpty()} " +
+                        "main=${e.optString("main_url").isNotEmpty()} play=${e.optString("play_url").isNotEmpty()} " +
+                        "backup=${e.optString("backup_url_1").isNotEmpty()} seed=${model?.optString("key_seed").orEmpty().isNotEmpty()}"
+                )
+            }
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--levels-series")) {
+        // 单集接口逐 device_level 取档：确认高清档是在哪一档才下发。
+        val idx = args.indexOf("--levels-series")
+        val seriesId = args.getOrNull(idx + 1) ?: error("用法: --levels-series <seriesId> [episodeIndex]")
+        val epIndex = args.getOrNull(idx + 2)?.toIntOrNull() ?: 2
+        val repo = ContentRepository()
+        try {
+            val detail = repo.detail(seriesId)
+            val id = detail.episodes.getOrNull(epIndex) ?: detail.episodes.first()
+            println("series=${detail.series.title}; episode=$id")
+            for (level in 1..6) {
+                MobilePlayback.deviceLevelOverride = level
+                val text = runCatching {
+                    val ladder = repo.streamLadderWithCompatibility(id)
+                    ladder.renditions.sortedBy { it.quality }.joinToString(",") {
+                        "${it.quality}P/${it.codec}/${it.width}x${it.height}"
+                    }.ifEmpty { "EMPTY" }
+                }.getOrElse { "ERR ${it.javaClass.simpleName}: ${it.message?.take(80)}" }
+                println("level=$level -> $text")
+                Thread.sleep(800)
+            }
+            MobilePlayback.deviceLevelOverride = null
+        } finally {
+            MobilePlayback.deviceLevelOverride = null
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--matrix-series")) {
+        // 同一集逐参数探档位：确认哪组 device_level / video_platform 才下发高清档。
+        val idx = args.indexOf("--matrix-series")
+        val seriesId = args.getOrNull(idx + 1) ?: error("用法: --matrix-series <seriesId> [episodeIndex]")
+        val epIndex = args.getOrNull(idx + 2)?.toIntOrNull() ?: 2
+        val repo = ContentRepository()
+        val session = PlaybackDeviceSession()
+        try {
+            val detail = repo.detail(seriesId)
+            val id = detail.episodes.getOrNull(epIndex) ?: detail.episodes.first()
+            println("series=${detail.series.title}; episode=$id")
+            for (level in 1..6) {
+                println("level=$level platform=1024; " + playerProbe(repo.http, session, id, level, PLAYER_HOST_PRIMARY))
+                Thread.sleep(600)
+            }
+            for (platform in listOf(2, 4, 8, 16, 32, 64)) {
+                println("level=4 platform=$platform; " + playerProbe(repo.http, session, id, 4, PLAYER_HOST_PRIMARY, platform = platform))
+                Thread.sleep(600)
+            }
+        } catch (e: Exception) {
+            println("matrix-series error=${e.javaClass.simpleName}; ${e.message?.take(160)}")
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
+    if (args.contains("--ladder-series")) {
+        // 按剧集 ID 打印某一集的全部档位（质量/编码/尺寸），排查“为什么只给 720”。
+        val idx = args.indexOf("--ladder-series")
+        val seriesId = args.getOrNull(idx + 1) ?: error("用法: --ladder-series <seriesId> [episodeIndex]")
+        val epIndex = args.getOrNull(idx + 2)?.toIntOrNull() ?: 2
+        val repository = ContentRepository()
+        try {
+            val detail = repository.detail(seriesId)
+            println("series=${detail.series.title}; episodes=${detail.episodes.size}")
+            val id = detail.episodes.getOrNull(epIndex) ?: detail.episodes.first()
+            println("episode=$id; index=${epIndex + 1}")
+            val ladder = repository.streamLadderWithCompatibility(id)
+            for (r in ladder.renditions.sortedBy { it.quality }) {
+                println("  q=${r.quality}; codec=${r.codec}; ${r.width}x${r.height}")
+            }
+            val picked = ladder.select(1080)
+            println("selected1080=${picked?.quality}; codec=${picked?.codec}; ${picked?.width}x${picked?.height}")
+        } catch (e: Exception) {
+            println("ladder-series error=${e.javaClass.simpleName}; ${e.message?.take(160)}")
+        } finally {
             repository.http.connectionPool.evictAll()
             repository.http.dispatcher.executorService.shutdown()
         }
