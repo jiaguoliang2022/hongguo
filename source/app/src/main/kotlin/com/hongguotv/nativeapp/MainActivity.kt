@@ -735,6 +735,9 @@ class MainActivity : Activity() {
     private var hasMore = false
     private var catalogFocus = ""
 
+    /** 点开剧集时，先把被点卡片上已经显示的海报当成详情页首屏，避免中间几百毫秒只有黑底。 */
+    private var tapPoster: android.graphics.drawable.Drawable? = null
+
     private data class CatalogState(
         val page: Int,
         val items: List<Series>,
@@ -1401,6 +1404,19 @@ class MainActivity : Activity() {
      * 换页遮罩：先盖一层跟主题同色的不透明底，等新页面首帧画出来再淡出。
      * 作用是"原子换页"——中间无论重建几帧、旧页有没有残影，用户都看不到别的页面。
      */
+    /** 从被点中的卡片/banner 里取出已经画出来的海报，作为详情页的瞬时首屏。 */
+    private fun posterSeedOf(view: android.view.View?): android.graphics.drawable.Drawable? {
+        if (view == null) return null
+        if (view is ImageView && view.drawable != null) return view.drawable
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = posterSeedOf(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
     private fun curtain(host: android.view.ViewGroup) {
         val veil =
             View(this).apply {
@@ -2940,6 +2956,7 @@ class MainActivity : Activity() {
                 card.setOnClickListener {
                     if (reservationNotice(item, card)) return@setOnClickListener
                     catalogFocus = item.id
+                    tapPoster = posterSeedOf(card) ?: tapPoster
                     // 普通海报入口统一遵循“电视默认进入全屏播放”；
                     // 历史进度由 openSeries/openDetail 内部按续播规则取。
                     openSeries(item, isHistory() || collection == "resume" || collection == "updates")
@@ -3909,6 +3926,7 @@ class MainActivity : Activity() {
                 )
                 card.setOnClickListener {
                     catalogFocus = item.id
+                    tapPoster = posterSeedOf(artwork) ?: tapPoster
                     openSeries(item)
                 }
                 card.setOnLongClickListener {
@@ -4151,6 +4169,7 @@ class MainActivity : Activity() {
         hero.setOnClickListener {
             slides.getOrNull(current)?.let { item ->
                 catalogFocus = item.id
+                tapPoster = images.getOrNull(current)?.drawable ?: posterSeedOf(hero)
                 openSeries(item)
             }
         }
@@ -11682,6 +11701,13 @@ class MainActivity : Activity() {
             clipToOutline = true
         }
         loadCover(image, series.cover)
+        // loadCover 会先清空 ImageView 再异步取图，所以种子海报要在它之后再铺：
+        // 用户眼前所见即所得，真正的封面回来后再替换，中间不会出现黑底空页。
+        tapPoster?.let { seed ->
+            image.setImageDrawable(seed)
+            image.alpha = 1f
+            tapPoster = null
+        }
         if (phone) {
             val coverFrame = FrameLayout(this)
             val coverHeight = minOf(dp(360), (resources.displayMetrics.heightPixels * 0.40f).toInt())
