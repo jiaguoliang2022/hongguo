@@ -4049,8 +4049,8 @@ class MainActivity : Activity() {
                         TvStyle.shape(
                             this@MainActivity,
                             when {
-                                green -> Color.argb(alpha, 22, 163, 74)
-                                else -> Color.argb(alpha, 240, 82, 69)
+                                green -> Color.argb(alpha, 255, 59, 48)
+                                else -> Color.argb(alpha, 36, 31, 28)
                             },
                             Color.argb(border, 255, 255, 255),
                             22,
@@ -4084,29 +4084,29 @@ class MainActivity : Activity() {
         val info = column().apply { setPadding(dp(16), 0, dp(16), dp(18)) }
         hero.addView(info, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.BOTTOM })
         val titleView =
-            text("", 29f).apply {
+            text("", 26f).apply {
                 typeface = TvType.strong
-                gravity = Gravity.CENTER
-                maxLines = 3
+                gravity = Gravity.START
+                maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setShadowLayer(3f, 0f, 1f, Color.argb(120, 0, 0, 0))
             }
         info.addView(titleView, lp(-1, -2))
         val metaView =
-            text("", 14f, Color.parseColor("#E9C7A2")).apply {
-                gravity = Gravity.CENTER
+            text("", 13f, Color.parseColor("#D9D1C9")).apply {
+                gravity = Gravity.START
                 setPadding(0, dp(10), 0, 0)
             }
         info.addView(metaView, lp(-1, -2))
         val descView =
-            text("", 13f, Color.parseColor("#DBD5CF")).apply {
+            text("", 12.5f, Color.parseColor("#B8AFA6")).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(10), 0, 0)
                 setLineSpacing(dp(3).toFloat(), 1f)
             }
         info.addView(descView, lp(-1, -2))
-        val dotRow = row().apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(14), 0, 0) }
+        val dotRow = row().apply { gravity = Gravity.START; setPadding(0, dp(16), 0, 0) }
         info.addView(dotRow, lp(-1, -2))
         val dots = mutableListOf<View>()
         slides.indices.forEach { _ ->

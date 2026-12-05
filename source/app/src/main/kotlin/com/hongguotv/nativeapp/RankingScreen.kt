@@ -361,24 +361,27 @@ internal class RankingScreen(
         all.forEachIndexed { index, item ->
             val rank = snapshot?.ranking?.positions?.get(item.id)?.rank ?: (index + 1)
             phoneList.addView(phoneRankRow(item, rank))
+            if (index < all.lastIndex) {
+                phoneList.addView(
+                    View(activity).apply {
+                        setBackgroundColor(Color.argb(38, 255, 255, 255))
+                    },
+                    params(-1, dp(1)),
+                )
+            }
         }
     }
 
     private fun phoneRankRow(item: Series, rank: Int): View {
         val line = row().apply {
-            setPadding(dp(2), dp(8), dp(2), dp(8))
+            setPadding(dp(2), dp(10), dp(2), dp(10))
             isClickable = true
             setOnClickListener { open(item) }
         }
-        val rankColor =
-            when (rank) {
-                1 -> Color.rgb(214, 162, 75)
-                2 -> Color.rgb(143, 143, 143)
-                3 -> Color.rgb(184, 122, 75)
-                else -> Color.rgb(182, 174, 162)
-            }
+        // 榜单一屏里红色只给前三名（"值得点"的位置），其余用灰阶，不再出现金银铜三种彩色。
+        val rankColor = if (rank <= 3) TvStyle.selection else TvStyle.muted
         line.addView(
-            label("$rank", 21f, rankColor).apply {
+            label("$rank", 19f, rankColor).apply {
                 gravity = Gravity.CENTER
                 typeface = TvType.strong
             },
@@ -408,8 +411,8 @@ internal class RankingScreen(
         if (tags.isNotBlank()) info.addView(label(tags, 11f, soft).apply { setPadding(0, dp(4), 0, 0); maxLines = 1 })
         val heat = item.id.let { state.snapshots[state.board]?.ranking?.positions?.get(it)?.heat }.orEmpty()
         info.addView(
-            label(heat.ifBlank { item.badge.ifBlank { "红果短剧" } }, 13f, TvStyle.accent).apply {
-                setPadding(0, dp(7), 0, 0)
+            label(heat.ifBlank { item.badge.ifBlank { "红果短剧" } }, 12.5f, TvStyle.muted).apply {
+                setPadding(0, dp(6), 0, 0)
             },
         )
         line.addView(info, params(0, -2).apply { weight = 1f })
