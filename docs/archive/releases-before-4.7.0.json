@@ -1,0 +1,290 @@
+[
+  {
+    "tag": "tangsanguo-4.6.193",
+    "id": 468816251,
+    "name": "唐三果 4.6.193 · UI 细节修复",
+    "published": "2026-12-04T07:24:40Z",
+    "assets": [
+      {
+        "name": "notes-4.6.193.txt",
+        "size": 1157,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/notes-4.6.193.txt"
+      },
+      {
+        "name": "santangguo-4.6.193-source.zip",
+        "size": 3994464,
+        "downloads": 4,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.193.apk",
+        "size": 9764966,
+        "downloads": 83,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/santangguo-4.6.193.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1175,
+        "downloads": 64,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.193/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.189",
+    "id": 468755837,
+    "name": "4.6.189",
+    "published": "2026-12-04T06:05:30Z",
+    "assets": [
+      {
+        "name": "notes-4.6.189.txt",
+        "size": 477,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/notes-4.6.189.txt"
+      },
+      {
+        "name": "santangguo-4.6.189-source.zip",
+        "size": 1599885,
+        "downloads": 3,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.189.apk",
+        "size": 9765043,
+        "downloads": 39,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/santangguo-4.6.189.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1086,
+        "downloads": 26,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.189/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.188",
+    "id": 468737561,
+    "name": "4.6.188",
+    "published": "2026-12-04T05:38:43Z",
+    "assets": [
+      {
+        "name": "notes-4.6.188.txt",
+        "size": 353,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/notes-4.6.188.txt"
+      },
+      {
+        "name": "santangguo-4.6.188-source.zip",
+        "size": 1599653,
+        "downloads": 3,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.188.apk",
+        "size": 9764891,
+        "downloads": 32,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/santangguo-4.6.188.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1028,
+        "downloads": 11,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.188/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.187",
+    "id": 468693334,
+    "name": "4.6.187",
+    "published": "2026-12-04T04:32:54Z",
+    "assets": [
+      {
+        "name": "notes-4.6.187.txt",
+        "size": 727,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/notes-4.6.187.txt"
+      },
+      {
+        "name": "santangguo-4.6.187-source.zip",
+        "size": 1599102,
+        "downloads": 3,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.187.apk",
+        "size": 9764232,
+        "downloads": 56,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/santangguo-4.6.187.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1081,
+        "downloads": 22,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.187/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.186",
+    "id": 468647021,
+    "name": "唐三果 4.6.186 · 更新弹窗优化",
+    "published": "2026-12-04T03:23:38Z",
+    "assets": [
+      {
+        "name": "notes-4.6.186.txt",
+        "size": 732,
+        "downloads": 1,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/notes-4.6.186.txt"
+      },
+      {
+        "name": "santangguo-4.6.186-source.zip",
+        "size": 1638905,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.186.apk",
+        "size": 9764067,
+        "downloads": 24,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/santangguo-4.6.186.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1083,
+        "downloads": 16,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.186/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.185",
+    "id": 468591758,
+    "name": "唐三果 4.6.185 · 播放控件可读性修复",
+    "published": "2026-12-04T02:06:20Z",
+    "assets": [
+      {
+        "name": "notes-4.6.185.txt",
+        "size": 860,
+        "downloads": 1,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.185/notes-4.6.185.txt"
+      },
+      {
+        "name": "santangguo-4.6.185-source.zip",
+        "size": 1617148,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.185/santangguo-4.6.185-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.185.apk",
+        "size": 9761376,
+        "downloads": 39,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.185/santangguo-4.6.185.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1049,
+        "downloads": 18,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.185/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.184",
+    "id": 468249739,
+    "name": "唐三果 4.6.184 · 云预约 + 锁屏后台播放 + UI 打磨",
+    "published": "2026-12-03T19:37:54Z",
+    "assets": [
+      {
+        "name": "notes-4.6.184.txt",
+        "size": 2087,
+        "downloads": 1,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/notes-4.6.184.txt"
+      },
+      {
+        "name": "santangguo-4.6.184-source.zip",
+        "size": 1586840,
+        "downloads": 6,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.184.apk",
+        "size": 9754279,
+        "downloads": 72,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/santangguo-4.6.184.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1101,
+        "downloads": 32,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.184/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.181",
+    "id": 468084499,
+    "name": "唐三果 4.6.181 通用版",
+    "published": "2026-12-03T17:14:17Z",
+    "assets": [
+      {
+        "name": "notes-4.6.181.txt",
+        "size": 1139,
+        "downloads": 1,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/notes-4.6.181.txt"
+      },
+      {
+        "name": "santangguo-4.6.181-source.zip",
+        "size": 1574939,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.181.apk",
+        "size": 9731952,
+        "downloads": 45,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/santangguo-4.6.181.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1057,
+        "downloads": 19,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.181/update.json"
+      }
+    ]
+  },
+  {
+    "tag": "tangsanguo-4.6.180",
+    "id": 468031141,
+    "name": "唐三果 4.6.180 · GitHub 纯净更新版",
+    "published": "2026-12-03T16:31:26Z",
+    "assets": [
+      {
+        "name": "notes-4.6.180.txt",
+        "size": 1272,
+        "downloads": 1,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/notes-4.6.180.txt"
+      },
+      {
+        "name": "santangguo-4.6.180-source.zip",
+        "size": 1554282,
+        "downloads": 2,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180-source.zip"
+      },
+      {
+        "name": "santangguo-4.6.180.apk",
+        "size": 9731988,
+        "downloads": 49,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/santangguo-4.6.180.apk"
+      },
+      {
+        "name": "update.json",
+        "size": 1326,
+        "downloads": 13,
+        "url": "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.6.180/update.json"
+      }
+    ]
+  }
+]
