@@ -479,6 +479,14 @@ constructor(
     private val warmRanks = WarmPageCache<CatalogPage>(20)
     private val warmDiscovery = WarmPageCache<FilteredDiscoveryPage>(4)
     private val warmDetails = WarmPageCache<Detail>(12)
+    // 详情页的二级缓存：内存 LRU（返回再进 0 延迟）+ 落盘（冷启动后仍然命中）。
+    private val detailMemo = DetailMemo()
+    private var detailStore: DetailStore? = null
+
+    /** 由界面层在启动时调用一次，传入 cacheDir；不传则只在内存里缓存。 */
+    fun installDetailCache(dir: java.io.File) {
+        if (detailStore == null) detailStore = DetailStore(java.io.File(dir, "detail"))
+    }
 
     fun warmRankPage(board: RankBoard, page: Int): CatalogPage = fetchRankPage(board, page).also {
         warmRanks.put("${board.name}:$page", it)
@@ -486,7 +494,12 @@ constructor(
     fun warmDiscovery(): FilteredDiscoveryPage = fetchFilteredDiscovery(DiscoverySelection(), null).also {
         warmDiscovery.put("default", it)
     }
-    fun warmDetail(id: String) { warmDetails.put(id, fetchDetail(id)) }
+    fun warmDetail(id: String) {
+        val fresh = fetchDetail(id)
+        detailMemo.put(id, fresh)
+        detailStore?.write(id, fresh)
+        warmDetails.put(id, fresh)
+    }
 
     fun rankPage(board: RankBoard, page: Int = 1): CatalogPage =
         warmRanks.take("${board.name}:$page") ?: fetchRankPage(board, page)
@@ -861,7 +874,19 @@ constructor(
         throw IOException("相关作品暂时无法加载，请重试", failure)
     }
 
-    fun detail(id: String): Detail = warmDetails.take(id) ?: fetchDetail(id)
+    fun detail(id: String): Detail {
+        // 一次"预热"只给一次，保证用户主动刷新时仍会回服务器（老语义不变）。
+        warmDetails.take(id)?.let { return it }
+        detailMemo.get(id)?.let { return it }
+        detailStore?.read(id)?.let {
+            detailMemo.put(id, it)
+            return it
+        }
+        val fresh = fetchDetail(id)
+        detailMemo.put(id, fresh)
+        detailStore?.write(id, fresh)
+        return fresh
+    }
 
     private fun fetchDetail(id: String): Detail {
         require(id.matches(Regex("[0-9]{1,30}")))

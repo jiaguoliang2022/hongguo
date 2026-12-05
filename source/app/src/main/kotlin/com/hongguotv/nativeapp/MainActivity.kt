@@ -97,6 +97,10 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(3)
     private val repository = ContentRepository(playbackSession = PlaybackDeviceSession.shared)
+    init {
+        // 详情页选集不再每次等一次网络：最近 8 部进内存，最近 30 部落盘（6 小时）。
+        repository.installDetailCache(cacheDir)
+    }
     private val noticeCenter by lazy { NoticeCenter(this, repository.http) }
     private val phoneCatalog by lazy {
         PhoneControlCatalog(library, cloudAccount) { series, progress ->
@@ -1446,7 +1450,14 @@ class MainActivity : Activity() {
     }
 
     /** 详情页剧集还没回来时的占位：标题条 + 集数方块，和真选集区同一套尺寸，回来原地替换。 */
-    private fun phoneEpisodeSkeleton(): View {
+    private fun phoneEpisodeSkeleton(episodes: Int = 0): View {
+        // 卡片上写着"全 N 集"就先铺够格子，数据回来时选集区不再从 2 行长到 4 行。
+        val cells = when {
+            episodes <= 0 -> 10
+            episodes >= 20 -> 20
+            else -> ((episodes + 4) / 5) * 5
+        }
+        val strips = cells / 5
         val wrap = column().apply { setPadding(0, dp(20), 0, dp(6)) }
         wrap.addView(
             View(this).apply {
@@ -1456,7 +1467,7 @@ class MainActivity : Activity() {
             },
             lp(dp(96), dp(14)),
         )
-        repeat(2) { line ->
+        repeat(strips) { line ->
             val strip = row().apply { setPadding(0, 0, 0, 0) }
             repeat(5) { index ->
                 val cell =
@@ -11649,6 +11660,10 @@ class MainActivity : Activity() {
     }
 
     /** 详情数据还没回来时的占位页：和真详情同一套排版，避免中间夹一张空白页。 */
+    /** 从"全 80 集"这种角标里取出集数，取不到就返回 0（骨架按默认 10 格）。 */
+    private fun badgeEpisodeCount(badge: String): Int =
+        Regex("[0-9]+").findAll(badge).lastOrNull()?.value?.toIntOrNull() ?: 0
+
     private fun showDetailSkeleton(series: Series) {
         releaseCatalogViews()
         screen = "detail"
@@ -11755,7 +11770,7 @@ class MainActivity : Activity() {
                 },
                 lp(-1, dp(48)).apply { topMargin = dp(14) },
             )
-            info.addView(phoneEpisodeSkeleton(), lp(-1, -2))
+            info.addView(phoneEpisodeSkeleton(badgeEpisodeCount(series.badge)), lp(-1, -2))
             page.addView(info, lp(-1, -2))
         }
         if (!phone) {
