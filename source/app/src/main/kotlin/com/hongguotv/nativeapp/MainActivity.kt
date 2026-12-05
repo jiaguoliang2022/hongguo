@@ -97,10 +97,6 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newFixedThreadPool(3)
     private val repository = ContentRepository(playbackSession = PlaybackDeviceSession.shared)
-    init {
-        // 详情页选集不再每次等一次网络：最近 8 部进内存，最近 30 部落盘（6 小时）。
-        runCatching { repository.installDetailCache(cacheDir) }
-    }
     private val noticeCenter by lazy { NoticeCenter(this, repository.http) }
     private val phoneCatalog by lazy {
         PhoneControlCatalog(library, cloudAccount) { series, progress ->
@@ -1152,6 +1148,10 @@ class MainActivity : Activity() {
         UpstreamRouteSync.refreshIfStale(this)
         TvStyle.load(this)
         OfflineDownloads.init(applicationContext)
+        // 详情页选集不再每次等一次网络：最近 8 部进内存，最近 30 部落盘（6 小时）。
+        // 必须放在 onCreate 之后：Activity 的字段初始化早于 attachBaseContext，
+        // 那时候 cacheDir 拿不到 mBase，直接 NPE——4.7.30 的闪退就是这么来的。
+        runCatching { repository.installDetailCache(cacheDir) }
         ContentRepository.deviceStore = PreferencesPlayerDeviceStore(
             getSharedPreferences("native-player-device", MODE_PRIVATE)
         )
