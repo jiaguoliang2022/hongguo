@@ -157,6 +157,25 @@ internal class RankingScreen(
             setOnClickListener { action() }
         }
 
+    /** 右上角三点：画三个实心圆点，和官方头部一致（文字省略号会带基线偏移）。 */
+    private fun phoneDots(action: () -> Unit) =
+        object : View(activity) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
+
+            override fun onDraw(canvas: Canvas) {
+                val d = resources.displayMetrics.density
+                val r = 1.9f * d
+                val gap = 5.8f * d
+                val cx = width / 2f
+                val cy = height / 2f
+                for (i in -1..1) canvas.drawCircle(cx + i * gap, cy, r, paint)
+            }
+        }.apply {
+            background = TvStyle.shape(activity, Color.WHITE, hairline, 22)
+            isClickable = true
+            setOnClickListener { action() }
+        }
+
     private fun phoneMenuGlyph(kind: Int) =
         object : View(activity) {
             private val paint =
@@ -260,8 +279,8 @@ internal class RankingScreen(
         val header = row().apply { setPadding(dp(16), dp(26), dp(16), dp(4)) }
         header.addView(phoneCircle("<") { exit() }, params(dp(44), dp(44)))
         header.addView(label("排行榜", 24f, ink).apply { typeface = TvType.strong }, params(0, -2).apply { weight = 1f; leftMargin = dp(12) })
-        val moreButton = phoneCircle("...") {}
-        moreButton.setOnClickListener { showPhoneMenu(moreButton) }
+        lateinit var moreButton: View
+        moreButton = phoneDots { showPhoneMenu(moreButton) }
         header.addView(moreButton, params(dp(44), dp(44)))
         addView(header)
 

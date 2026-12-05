@@ -8392,10 +8392,29 @@ class MainActivity : Activity() {
             lp(0, -2).apply { weight = 1f },
         )
         header.addView(
-            text("•••", 16f, ink).apply {
-                gravity = Gravity.CENTER
+            object : View(this@MainActivity) {
+                private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
+
+                override fun onDraw(canvas: Canvas) {
+                    val d = resources.displayMetrics.density
+                    val r = 1.9f * d
+                    val gap = 5.8f * d
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    for (i in -1..1) canvas.drawCircle(cx + i * gap, cy, r, paint)
+                }
+            }.apply {
                 background = TvStyle.shape(this@MainActivity, Color.WHITE, line, 22)
+                contentDescription = "更多"
                 isClickable = true
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setItems(arrayOf("观看统计", "设置")) { _, which ->
+                            dialog.dismiss()
+                            if (which == 0) showPhoneViewingStats() else switchTab(6)
+                        }
+                        .show()
+                }
             },
             lp(dp(44), dp(44)),
         )
