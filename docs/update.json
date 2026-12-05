@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50035,
-  "versionName": "4.7.16",
+  "versionCode": 50036,
+  "versionName": "4.7.17",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.16：新增「换机迁移」——旧手机开「我是旧手机」生成 6 位配对码，新手机在同一 Wi-Fi 下输入即可直接拉取追剧进度、观看记录、收藏、稍后看、搜索和播放设置，不再需要手动填 WebDAV 目录。",
+  "notes": "4.7.17：CI 自动构建验证版——功能与 4.7.16 一致（含换机迁移），用于验证 GitHub Actions 全流程：编译签名、发 Release、更新三处清单。",
   "apk": {
-    "name": "santangguo-4.7.16.apk",
-    "size": 34125164,
-    "sha256": "614db49692b1965808fd1e240e27703671dd321cc78fff5030ce962260dafaf2",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.16/santangguo-4.7.16.apk",
+    "name": "santangguo-4.7.17.apk",
+    "size": 34125162,
+    "sha256": "644def1195ea3a5f401039244ca2bbfeb1e392ca3cb837e270136ae5ad3e3ee4",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.17/santangguo-4.7.17.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.16/santangguo-4.7.16.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.17/santangguo-4.7.17.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.16/santangguo-4.7.16.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.16/santangguo-4.7.16.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.16/santangguo-4.7.16.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.17/santangguo-4.7.17.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.17/santangguo-4.7.17.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.17/santangguo-4.7.17.apk"
     ]
   }
 }

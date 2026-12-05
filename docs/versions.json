@@ -182,6 +182,18 @@
       "sha256": "614db49692b1965808fd1e240e27703671dd321cc78fff5030ce962260dafaf2",
       "apk": "santangguo-4.7.16.apk",
       "source": "santangguo-4.7.16-source.zip"
+    },
+    {
+      "versionName": "4.7.17",
+      "versionCode": 50036,
+      "tag": "tangsanguo-4.7.17",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "4.7.17：CI 自动构建验证版——功能与 4.7.16 一致（含换机迁移），用于验证 GitHub Actions 全流程：编译签名、发 Release、更新三处清单。",
+      "size": 34125162,
+      "sha256": "644def1195ea3a5f401039244ca2bbfeb1e392ca3cb837e270136ae5ad3e3ee4",
+      "apk": "santangguo-4.7.17.apk",
+      "source": "santangguo-4.7.17-source.zip"
     }
   ]
 }
