@@ -494,6 +494,18 @@
       "sha256": "b466fff965e166577cab48c8d0b2c2a92b89829e42462249839f84aeb1fb6381",
       "apk": "santangguo-4.7.43.apk",
       "source": "santangguo-4.7.43-source.zip"
+    },
+    {
+      "versionName": "4.7.44",
+      "versionCode": 50063,
+      "tag": "tangsanguo-4.7.44",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "画面铺满改走渲染特效链，等比/拉伸均生效",
+      "size": 34095369,
+      "sha256": "578245273c43b572fea3c28b319704dd53590443d79764704e8aa1a4a2826c66",
+      "apk": "santangguo-4.7.44.apk",
+      "source": "santangguo-4.7.44-source.zip"
     }
   ]
 }
