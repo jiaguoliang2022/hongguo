@@ -410,6 +410,18 @@
       "sha256": "5f8c326a341dd2dd44895f36cee1e0e1f16cd21dac2da8e1bb3a1ec5f9709f0c",
       "apk": "santangguo-4.7.36.apk",
       "source": "santangguo-4.7.36-source.zip"
+    },
+    {
+      "versionName": "4.7.37",
+      "versionCode": 50056,
+      "tag": "tangsanguo-4.7.37",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "换回原图标：4.7.29 的唐字图标系误用，桌面图标、电视横幅、开场画面一并恢复",
+      "size": 34095367,
+      "sha256": "8ce534ae7c4d57107d05dd11fbd9e89c6e075595a1375e2ac7890665565f3c8d",
+      "apk": "santangguo-4.7.37.apk",
+      "source": "santangguo-4.7.37-source.zip"
     }
   ]
 }
