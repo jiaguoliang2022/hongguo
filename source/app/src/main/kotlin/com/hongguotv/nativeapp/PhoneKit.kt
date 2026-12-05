@@ -217,6 +217,53 @@ internal object PhoneKit {
         return card
     }
 
+    /** 分区标题：红条 + 18sp 标题 + 右侧"查看全部 ›"，整行可点。三个分类区、推荐区共用。 */
+    fun section(
+        activity: Activity,
+        title: String,
+        action: String? = "查看全部",
+        onAction: (() -> Unit)? = null,
+    ): LinearLayout =
+        LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, TvStyle.GAP_SECTION), dp(activity, 16), dp(activity, TvStyle.GAP_TIGHT))
+            if (onAction != null) {
+                isClickable = true
+                contentDescription = "$action$title"
+                setOnClickListener { onAction() }
+            }
+            addView(
+                View(activity).apply {
+                    background = TvStyle.shape(activity, TvStyle.accent, radius = 2)
+                },
+                LinearLayout.LayoutParams(dp(activity, 3), dp(activity, 16)).apply { rightMargin = dp(activity, 8) },
+            )
+            addView(
+                TvTextView(activity).apply {
+                    text = title
+                    textSize = UiType.snap(18f)
+                    typeface = TvType.strong
+                    setTextColor(TvStyle.text)
+                    includeFontPadding = false
+                },
+                LinearLayout.LayoutParams(0, -2).apply { weight = 1f },
+            )
+            if (!action.isNullOrBlank()) {
+                addView(
+                    TvTextView(activity).apply {
+                        text = "$action ›"
+                        textSize = UiType.CAPTION
+                        setTextColor(TvStyle.muted)
+                        includeFontPadding = false
+                        isClickable = false
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        setPadding(dp(activity, 8), dp(activity, 6), 0, dp(activity, 6))
+                    },
+                )
+            }
+        }
+
     /** 次要入口菜单：深色浮层 + 44dp 行 + 分隔线，三点钮统一弹这个。 */
     fun menu(activity: Activity, widthDp: Int, rows: List<Pair<View, () -> Unit>>): PopupWindow {
         val popup = PopupWindow(activity)

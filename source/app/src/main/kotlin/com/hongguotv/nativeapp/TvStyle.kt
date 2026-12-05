@@ -66,6 +66,10 @@ object TvStyle {
     const val PAD_PHONE = 20
     const val PAD_TV = 24
     const val GAP = 12
+    // 纵向节奏三档：行内 8、块与块 16、分区之间 24。页面只允许用这三档，不再随手写 10/14/18/20。
+    const val GAP_TIGHT = 8
+    const val GAP_BLOCK = 16
+    const val GAP_SECTION = 24
 
     /** 全站唯一海报比例：3:4。 */
     const val POSTER_ASPECT = .75f

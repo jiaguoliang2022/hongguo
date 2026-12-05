@@ -3644,14 +3644,8 @@ class MainActivity : Activity() {
         phoneBanner(list, items)
         phoneRenderGenres(list)
 
-        val allHeader =
-            row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(22), dp(16), dp(10)) }
-        allHeader.addView(
-            View(this).apply { background = TvStyle.shape(this@MainActivity, TvStyle.accent, radius = 2) },
-            lp(dp(3), dp(17)).apply { rightMargin = dp(8) },
-        )
-        allHeader.addView(text("为你推荐", 20f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
-        list.addView(allHeader, lp(-1, -2))
+        // 和三个分类区同一个标题组件：红条、字号、上下间距完全一致。
+        list.addView(PhoneKit.section(this, "为你推荐", action = null), lp(-1, -2))
 
         val firstCards = phoneAppendCards(list, items)
 
@@ -3741,29 +3735,7 @@ class MainActivity : Activity() {
     }
 
     private fun phoneGenreSectionTitle(genre: String, label: String): View {
-        val header = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(18), dp(16), dp(8))
-            // 标题这一整行就是入口：点「真人剧」三个字等同「查看全部」，不再逼用户去够右边小字。
-            isClickable = true
-            contentDescription = "查看全部$label"
-            setOnClickListener { openPhoneGenre(genre) }
-        }
-        header.addView(
-            View(this).apply {
-                background = TvStyle.shape(this@MainActivity, TvStyle.accent, radius = 2)
-            },
-            lp(dp(3), dp(15)).apply { rightMargin = dp(8) },
-        )
-        header.addView(text(label, 19f).apply { typeface = TvType.strong }, lp(0, -2).apply { weight = 1f })
-        header.addView(
-            text("查看全部 ›", 11.5f, muted).apply {
-                isClickable = false
-                setPadding(dp(10), dp(6), 0, dp(6))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-        )
-        return header
+        return PhoneKit.section(this, label, "查看全部") { openPhoneGenre(genre) }
     }
 
     /** 每个分类分区自己的容器：数据回来就往里补卡，整页不重建，滚动位置也不会跳。 */
@@ -11959,7 +11931,7 @@ class MainActivity : Activity() {
                 },
             )
             hero.addView(info, lp(-1, -2))
-            info.setPadding(dp(16), dp(14), dp(16), dp(4))
+            info.setPadding(dp(16), dp(TvStyle.GAP_BLOCK), dp(16), 0)
         } else {
             hero.addView(
                 image,
@@ -12019,7 +11991,7 @@ class MainActivity : Activity() {
         producerButton.isEnabled = false
         if (phone) producerButton.visibility = View.GONE
         val actions = row()
-        actions.setPadding(0, dp(12), 0, 0)
+        actions.setPadding(0, dp(TvStyle.GAP_BLOCK), 0, 0)
         info.addView(actions)
         val progress = detailProgress(data)
         val resumeIndex =
@@ -12092,7 +12064,7 @@ class MainActivity : Activity() {
             actions.removeView(detailComments)
             val actionGrid = row().apply {
                 gravity = Gravity.CENTER
-                setPadding(0, dp(16), 0, 0)
+                setPadding(0, dp(TvStyle.GAP_SECTION), 0, 0)
             }
             info.addView(actionGrid, lp(-1, -2))
             fun actionButton(glyph: String, label: String, onClick: () -> Unit): TextView {
@@ -12168,7 +12140,7 @@ class MainActivity : Activity() {
         infoPanel.addView(hero)
         val episodeHead = row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(if (phone) dp(16) else 0, dp(10), if (phone) dp(16) else 0, dp(2))
+            setPadding(if (phone) dp(16) else 0, dp(TvStyle.GAP_SECTION), if (phone) dp(16) else 0, dp(TvStyle.GAP_TIGHT))
         }
         episodeHead.addView(
             text("选集", 17f, TvStyle.text).apply {
@@ -12178,7 +12150,7 @@ class MainActivity : Activity() {
             lp(0, -2).apply { weight = 1f },
         )
         episodeHead.addView(text("第 ${episodeIndex + 1} 集  ·  共 ${data.episodes.size} 集", 13f, muted))
-        episodePanel.addView(episodeHead, lp(-1, dp(36)))
+        episodePanel.addView(episodeHead, lp(-1, -2))
         group = group.coerceIn(0, data.episodes.lastIndex / 20)
         val selector = EpisodeSelectorView(
             this, data.episodes.size, episodeIndex, group, resumeIndex, progress?.completed == true,
@@ -12195,7 +12167,7 @@ class MainActivity : Activity() {
         val seasonBlock =
             column()
                 .apply {
-                    setPadding(if (phone) dp(14) else 0, 0, if (phone) dp(14) else 0, 0)
+                    setPadding(if (phone) dp(16) else 0, 0, if (phone) dp(16) else 0, 0)
                     addView(selector)
                 }
         episodePanel.addView(seasonBlock)
@@ -12204,7 +12176,7 @@ class MainActivity : Activity() {
         val jump = selector.jump
         val episodes = selector.episodes
         val primary = if (phone) listOf(play) else listOf(play, detailComments)
-        play.setTextColor(if (phone) Color.rgb(13, 16, 22) else accent)
+        play.setTextColor(if (phone) TvStyle.onAccent else accent)
         if (!phone) {
             // 静止时是描边胶囊，只有拿到遥控器焦点才填强调色，避免详情页一进来就被红块吸走视线。
             fun paintPrimary(v: View, focused: Boolean) {
@@ -12336,7 +12308,7 @@ class MainActivity : Activity() {
         relatedSection = section
         val sectionHost =
             column().apply {
-                setPadding(if (phone) dp(14) else 0, dp(6), if (phone) dp(14) else 0, 0)
+                setPadding(if (phone) dp(16) else 0, dp(TvStyle.GAP_SECTION), if (phone) dp(16) else 0, 0)
                 addView(section)
             }
         if (phone) infoPanel.addView(sectionHost)
