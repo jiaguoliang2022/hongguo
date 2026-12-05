@@ -13,6 +13,9 @@
     "sha256": "2c54979e5c0b1e9b027bbeb56ffeaae7bef52028cec7fe432abae7d2ce0cc39e",
     "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
     "mirrors": [
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk"
+    ],
+    "fastMirrors": [
       "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
       "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk",
       "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.13/santangguo-4.7.13.apk"
