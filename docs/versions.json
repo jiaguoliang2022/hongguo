@@ -238,8 +238,8 @@
       "publishedAt": "2026-12-05",
       "badge": "更新彻底修复",
       "notes": "老版本可一路升级 · 去掉下载域名白名单 · 关于页/开源许可/免责声明 · 电视设置分类可滚动",
-      "size": 34108780,
-      "sha256": "d98b8feaf4e273727ae26319dfe44cf3666417ea77372c3f9218e9452e4fae57",
+      "size": 34108773,
+      "sha256": "88317aaa9492d6c96a29de8197897d32758ed423a368a0079934756183d59f98",
       "apk": "santangguo-4.7.14.apk",
       "source": "santangguo-4.7.14-source.zip"
     }
