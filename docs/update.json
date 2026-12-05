@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50037,
-  "versionName": "4.7.18",
+  "versionCode": 50038,
+  "versionName": "4.7.19",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "4.7.18：新增静默崩溃上报——闪退现场本机留存，下次启动后台上报到 GitHub Issue；上报开关与接收仓库由远端 docs/crash.json 控制，可随时关闭或换地址，老版本无需重发。",
+  "notes": "崩溃上报改走中转地址，token 不再下发到客户端；开启静默崩溃上报。",
   "apk": {
-    "name": "santangguo-4.7.18.apk",
-    "size": 34125174,
-    "sha256": "7d823f9c143c6363ca2402bea554764ac82d73d4a540520ee092a2ac4138e18b",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.18/santangguo-4.7.18.apk",
+    "name": "santangguo-4.7.19.apk",
+    "size": 34125165,
+    "sha256": "f6599f0732cc08f88a7deb81e2f82ffbc5e968364910923e541bc0e3c7d64768",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.18/santangguo-4.7.18.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.18/santangguo-4.7.18.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.18/santangguo-4.7.18.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.18/santangguo-4.7.18.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk"
     ]
   }
 }

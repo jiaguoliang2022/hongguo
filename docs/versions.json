@@ -206,6 +206,18 @@
       "sha256": "7d823f9c143c6363ca2402bea554764ac82d73d4a540520ee092a2ac4138e18b",
       "apk": "santangguo-4.7.18.apk",
       "source": "santangguo-4.7.18-source.zip"
+    },
+    {
+      "versionName": "4.7.19",
+      "versionCode": 50038,
+      "tag": "tangsanguo-4.7.19",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "崩溃上报改走中转地址，token 不再下发到客户端；开启静默崩溃上报。",
+      "size": 34125165,
+      "sha256": "f6599f0732cc08f88a7deb81e2f82ffbc5e968364910923e541bc0e3c7d64768",
+      "apk": "santangguo-4.7.19.apk",
+      "source": "santangguo-4.7.19-source.zip"
     }
   ]
 }
