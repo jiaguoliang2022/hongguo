@@ -1123,6 +1123,11 @@ class MainActivity : Activity() {
         super.onCreate(state)
         coldStartFirstBack = state == null
         CrashLog.install(this)
+        CrashReporter.install(this)
+        io.execute {
+            runCatching { Thread.sleep(5_000) }
+            runCatching { CrashReporter.flush(this) }
+        }
         readOfflineIntent(intent)
         pendingReservationSeriesId = ReservationCenter.openSeriesId(intent)
         ReservationCenter.ensureChannel(this)

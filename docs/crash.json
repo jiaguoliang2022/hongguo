@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "repo": "jiaguoliang2022/hongguo-crash",
+  "token": "",
+  "policy": {
+    "note": "客户端每次启动读这份配置决定是否上报；填好 repo+token 并把 enabled 改为 true 即生效，客户端不用重发版。",
+    "payload": "仅版本号、系统版本、机型、异常类型与消息、本应用栈帧；不含剧集、搜索词、播放地址、账号。",
+    "dedupe": "同一异常指纹 24 小时内只报一次；每台设备每次启动最多报 2 条，本地最多留 5 条。",
+    "labels": [
+      "crash"
+    ]
+  }
+}
