@@ -230,6 +230,18 @@
       "sha256": "2c54979e5c0b1e9b027bbeb56ffeaae7bef52028cec7fe432abae7d2ce0cc39e",
       "apk": "santangguo-4.7.13.apk",
       "source": "santangguo-4.7.13-source.zip"
+    },
+    {
+      "versionName": "4.7.14",
+      "versionCode": 50033,
+      "tag": "tangsanguo-4.7.14",
+      "publishedAt": "2026-12-05",
+      "badge": "更新彻底修复",
+      "notes": "老版本可一路升级 · 去掉下载域名白名单 · 关于页/开源许可/免责声明",
+      "size": 34108780,
+      "sha256": "77b9afc44f5324c8f5c891ea2b9538cb865a700289107923c1350c5acf05f0a0",
+      "apk": "santangguo-4.7.14.apk",
+      "source": "santangguo-4.7.14-source.zip"
     }
   ]
 }
