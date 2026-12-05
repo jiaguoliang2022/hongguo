@@ -230,6 +230,18 @@
       "sha256": "3a5b7813a229327a3b5be41d7fdd5b0dfd02812e90ea5eaf86f5d2cab1a940c4",
       "apk": "santangguo-4.7.20.apk",
       "source": "santangguo-4.7.20-source.zip"
+    },
+    {
+      "versionName": "4.7.21",
+      "versionCode": 50040,
+      "tag": "tangsanguo-4.7.21",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "排行榜与新剧榜右上角三点统一：改成实心三点图标，点开都是观看统计/设置；新剧榜那个原来点不动，现在有反应了",
+      "size": 34125154,
+      "sha256": "88f4c8c29f52c657d6768a84e3fbcff2a58bc01bd26fba780e66b77253375688",
+      "apk": "santangguo-4.7.21.apk",
+      "source": "santangguo-4.7.21-source.zip"
     }
   ]
 }

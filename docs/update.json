@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50039,
-  "versionName": "4.7.20",
+  "versionCode": 50040,
+  "versionName": "4.7.21",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "发现页重做：榜单入口 + 真人剧/漫剧/AI剧分区，点进去有子分类筛选与无限刷新；推荐流滚动到底自动续页",
+  "notes": "排行榜与新剧榜右上角三点统一：改成实心三点图标，点开都是观看统计/设置；新剧榜那个原来点不动，现在有反应了",
   "apk": {
-    "name": "santangguo-4.7.20.apk",
-    "size": 34125167,
-    "sha256": "3a5b7813a229327a3b5be41d7fdd5b0dfd02812e90ea5eaf86f5d2cab1a940c4",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
+    "name": "santangguo-4.7.21.apk",
+    "size": 34125154,
+    "sha256": "88f4c8c29f52c657d6768a84e3fbcff2a58bc01bd26fba780e66b77253375688",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk"
     ]
   }
 }
