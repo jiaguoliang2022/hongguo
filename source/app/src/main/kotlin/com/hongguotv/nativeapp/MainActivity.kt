@@ -14549,54 +14549,32 @@ class MainActivity : Activity() {
     private fun frameResizeMode() = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
 
     /**
-     * 画面铺满：不去缩放视频表面，而是把播放器本身放大到画布之外、由外层裁掉。
+     * 画面铺满：改的是"输出帧的宽高比"，不是 View。
      *
-     * 这条路上只依赖"改真实的 View 尺寸"，对 SurfaceView 和 TextureView 都成立——
-     * 之前对它做 scaleX/scaleY，如果底层是 SurfaceView 就完全无效（独立合成层不认 View 变换），
-     * 表现就是"选了等比铺满还是原比例"。
-     *
-     * 等比铺满：按 cover/fit 放大整块播放器；
-     * 拉伸铺满：播放器保持铺满画布，再对表面做非等比缩放（TextureView 才支持，其余按等比处理）。
+     * 播放器开了画质增强，画面走 GL 特效链输出，跟 View 的 resizeMode / scaleX / 布局尺寸
+     * 都不是一回事，所以前三版改这些一律没反应。这里把容器宽高比塞进特效链
+     * （Presentation），由渲染端自己裁或拉：等比铺满裁掉多余，拉伸铺满直接拉变形。
      */
     private fun applyFrameScale() {
         val pv = playerView ?: return
-        val boxW = root.width
-        val boxH = root.height
-        if (boxW <= 0 || boxH <= 0) return
-        val size = player?.videoSize
-        var factor = 1f
-        if (size != null && size.width > 0 && size.height > 0) {
-            val videoW = size.width * size.pixelWidthHeightRatio
-            val videoH = size.height.toFloat()
-            if (videoW > 0f && videoH > 0f) {
-                val fit = minOf(boxW / videoW, boxH / videoH)
-                val cover = maxOf(boxW / videoW, boxH / videoH)
-                if (library.frameMode == VideoFrameMode.ZOOM && fit > 0f) factor = cover / fit
-            }
+        // 播放器本身永远铺满画布，缩放交给特效链，避免和前面几版的 View 变换叠加。
+        val params = pv.layoutParams
+        if (params != null && (params.width != -1 || params.height != -1)) {
+            params.width = -1
+            params.height = -1
+            pv.layoutParams = params
         }
-        val targetW = (boxW * factor).toInt()
-        val targetH = (boxH * factor).toInt()
-        val params = pv.layoutParams as? FrameLayout.LayoutParams
-        if (params == null || params.width != targetW || params.height != targetH) {
-            pv.layoutParams =
-                (params ?: FrameLayout.LayoutParams(-1, -1)).apply {
-                    width = targetW
-                    height = targetH
-                    gravity = Gravity.CENTER
-                }
-        }
-        // 拉伸铺满：表面再拉一次（只有 TextureView 认这个变换，SurfaceView 会退化成等比，不崩）
-        val surface = pv.videoSurfaceView
-        if (surface != null && library.frameMode == VideoFrameMode.FILL &&
-            surface.width > 0 && surface.height > 0
-        ) {
-            surface.scaleX = boxW / surface.width.toFloat()
-            surface.scaleY = boxH / surface.height.toFloat()
-        } else if (surface != null) {
-            surface.scaleX = 1f
-            surface.scaleY = 1f
-        }
+        pv.videoSurfaceView?.let { it.scaleX = 1f; it.scaleY = 1f }
+        val boxW = root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val boxH = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val aspect = if (boxW > 0 && boxH > 0) boxW.toFloat() / boxH.toFloat() else 0f
+        val key = library.frameMode to aspect
+        if (key == lastFrameFitKey) return
+        val p = player ?: return
+        applyVideoEnhance(p)
+        lastFrameFitKey = key
     }
+    private var lastFrameFitKey: Pair<VideoFrameMode, Float>? = null
 
     private fun showFramePicker(anchor: TextView, inPlayer: Boolean) {
         tvTools.choose(
@@ -14606,23 +14584,10 @@ class MainActivity : Activity() {
             { index ->
                 library.frameMode = VideoFrameMode.entries[index]
                 playerView?.resizeMode = frameResizeMode()
-                playerView?.post { applyFrameScale() }
-                // 临时自检：选完铺满模式直接把"视频真实宽高 / 渲染表面类型与尺寸 / 倍数"弹出来，
-                // 拿不到 logcat 时靠这一行就能判断是没拿到宽高、还是画面根本不受缩放影响。
-                if (library.frameMode != VideoFrameMode.FIT) {
-                    main.postDelayed({
-                        val pv = playerView
-                        val surface = pv?.videoSurfaceView
-                        val size = player?.videoSize
-                        val detail =
-                            "画面 ${library.frameMode.label}" +
-                                " · 视频 ${size?.width}x${size?.height}@${size?.pixelWidthHeightRatio}" +
-                                " · 表面 ${surface?.javaClass?.simpleName} ${surface?.width}x${surface?.height}" +
-                                " 倍数 ${surface?.scaleX}" +
-                                " · 容器 ${pv?.width}x${pv?.height}"
-                        android.util.Log.i("HongguoTV", "frame-diag $detail")
-                        Toast.makeText(this@MainActivity, detail, Toast.LENGTH_LONG).show()
-                    }, 350)
+                // 只在播放器里切换时才需要立刻重挂特效；在设置页里选完，进入播放时会自动带上。
+                if (inPlayer) {
+                    lastFrameFitKey = null
+                    playerView?.post { applyFrameScale() }
                 }
                 if (anchor.tag != "playback-settings")
                     anchor.text = (if (inPlayer) "画面 " else "画面模式  ·  ") + library.frameMode.label
@@ -15268,6 +15233,10 @@ class MainActivity : Activity() {
     }
 
     private fun applyVideoEnhance(target: ExoPlayer?) {
+        val boxW = root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val boxH = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val aspect = if (boxW > 0 && boxH > 0) boxW.toFloat() / boxH.toFloat() else 0f
+        VideoEnhanceEffect.fitEffect = FrameFitEffect.of(library.frameMode, aspect)
         VideoEnhanceEffect.apply(target, library.videoEnhance)
     }
 

@@ -6,8 +6,11 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.ConvolutionFunction1D
 import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.SeparableConvolution
+import androidx.media3.common.Effect
+import com.hongguotv.core.VideoFrameMode
 import androidx.media3.exoplayer.ExoPlayer
 import kotlin.math.abs
 
@@ -57,17 +60,40 @@ private class SharpenEffect(strength: Float) : SeparableConvolution() {
     override fun getConvolution(timeUs: Long): ConvolutionFunction1D = kernel
 }
 
+/**
+ * 画面铺满：交给渲染链自己按“输出画面的宽高比”重新排版。
+ *
+ * 之前几版都在跟播放器控件较劲（改 resizeMode、放大播放器、给视频表面做 scale），
+ * 但只要开了画质增强，画面是走 GL 特效链输出的，跟 View 的尺寸/变换不是一回事，
+ * 所以选了铺满也没反应。Presentation 是特效链里的一步，改的是"输出帧本身"：
+ * 等比铺满 = 撑满后裁掉多余，拉伸铺满 = 直接拉变形。任何渲染表面都成立。
+ */
+@UnstableApi
+internal object FrameFitEffect {
+    fun of(mode: VideoFrameMode, aspect: Float): Effect? {
+        if (aspect <= 0f || mode == VideoFrameMode.FIT) return null
+        val layout =
+            if (mode == VideoFrameMode.ZOOM) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+            else Presentation.LAYOUT_STRETCH_TO_FIT
+        return Presentation.createForAspectRatio(aspect, layout)
+    }
+}
+
 @UnstableApi
 internal object VideoEnhanceEffect {
+    /** 额外挂在特效链末尾的一步（例如画面铺满）。 */
+    var fitEffect: Effect? = null
+
     /** 返回是否真正启用了特效，供设置页显示“已生效/设备不支持”。 */
     fun apply(player: ExoPlayer?, mode: VideoEnhanceMode): Boolean {
         if (player == null) return false
         if (mode == VideoEnhanceMode.OFF) {
-            player.setVideoEffects(emptyList())
+            val extra = fitEffect
+            player.setVideoEffects(if (extra == null) emptyList() else listOf(extra))
             return true
         }
         val effects =
-            buildList {
+            mutableListOf<Effect>().apply {
                 add(SharpenEffect(mode.sharpen))
                 add(
                     HslAdjustment.Builder()
@@ -87,6 +113,7 @@ internal object VideoEnhanceEffect {
                     )
                 }
             }
+        fitEffect?.let { effects.add(it) }
         return try {
             player.setVideoEffects(effects)
             true
