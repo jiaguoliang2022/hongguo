@@ -458,6 +458,18 @@
       "sha256": "a0ec3e0174f008271fe920d86a0289dafd176ce75ee2ee9a1ab17abae7890368",
       "apk": "santangguo-4.7.40.apk",
       "source": "santangguo-4.7.40-source.zip"
+    },
+    {
+      "versionName": "4.7.41",
+      "versionCode": 50060,
+      "tag": "tangsanguo-4.7.41",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "新剧榜/观看统计改为页内覆盖层盖住状态栏，排行榜让出状态栏，画面铺满补上主播放回调",
+      "size": 34095358,
+      "sha256": "f41a7a782c278f006180c728b52029f81dc40e866177567c11ca8160f3088637",
+      "apk": "santangguo-4.7.41.apk",
+      "source": "santangguo-4.7.41-source.zip"
     }
   ]
 }
