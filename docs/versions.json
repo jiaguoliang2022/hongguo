@@ -194,6 +194,18 @@
       "sha256": "644def1195ea3a5f401039244ca2bbfeb1e392ca3cb837e270136ae5ad3e3ee4",
       "apk": "santangguo-4.7.17.apk",
       "source": "santangguo-4.7.17-source.zip"
+    },
+    {
+      "versionName": "4.7.18",
+      "versionCode": 50037,
+      "tag": "tangsanguo-4.7.18",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "4.7.18：新增静默崩溃上报——闪退现场本机留存，下次启动后台上报到 GitHub Issue；上报开关与接收仓库由远端 docs/crash.json 控制，可随时关闭或换地址，老版本无需重发。",
+      "size": 34125174,
+      "sha256": "7d823f9c143c6363ca2402bea554764ac82d73d4a540520ee092a2ac4138e18b",
+      "apk": "santangguo-4.7.18.apk",
+      "source": "santangguo-4.7.18-source.zip"
     }
   ]
 }
