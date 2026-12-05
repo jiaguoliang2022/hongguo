@@ -218,6 +218,18 @@
       "sha256": "f6599f0732cc08f88a7deb81e2f82ffbc5e968364910923e541bc0e3c7d64768",
       "apk": "santangguo-4.7.19.apk",
       "source": "santangguo-4.7.19-source.zip"
+    },
+    {
+      "versionName": "4.7.20",
+      "versionCode": 50039,
+      "tag": "tangsanguo-4.7.20",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "发现页重做：榜单入口 + 真人剧/漫剧/AI剧分区，点进去有子分类筛选与无限刷新；推荐流滚动到底自动续页",
+      "size": 34125167,
+      "sha256": "3a5b7813a229327a3b5be41d7fdd5b0dfd02812e90ea5eaf86f5d2cab1a940c4",
+      "apk": "santangguo-4.7.20.apk",
+      "source": "santangguo-4.7.20-source.zip"
     }
   ]
 }

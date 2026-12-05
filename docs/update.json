@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50038,
-  "versionName": "4.7.19",
+  "versionCode": 50039,
+  "versionName": "4.7.20",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "崩溃上报改走中转地址，token 不再下发到客户端；开启静默崩溃上报。",
+  "notes": "发现页重做：榜单入口 + 真人剧/漫剧/AI剧分区，点进去有子分类筛选与无限刷新；推荐流滚动到底自动续页",
   "apk": {
-    "name": "santangguo-4.7.19.apk",
-    "size": 34125165,
-    "sha256": "f6599f0732cc08f88a7deb81e2f82ffbc5e968364910923e541bc0e3c7d64768",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
+    "name": "santangguo-4.7.20.apk",
+    "size": 34125167,
+    "sha256": "3a5b7813a229327a3b5be41d7fdd5b0dfd02812e90ea5eaf86f5d2cab1a940c4",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.19/santangguo-4.7.19.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.20/santangguo-4.7.20.apk"
     ]
   }
 }
