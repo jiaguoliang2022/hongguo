@@ -1511,7 +1511,7 @@ class MainActivity : Activity() {
         }
         val logo =
             ImageView(this).apply {
-                setImageResource(R.drawable.brand_mark)
+                setImageResource(R.mipmap.ic_launcher)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 alpha = 0f
                 scaleX = 1.22f
