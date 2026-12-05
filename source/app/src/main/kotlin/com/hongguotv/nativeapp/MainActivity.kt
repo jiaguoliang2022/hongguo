@@ -2291,7 +2291,8 @@ class MainActivity : Activity() {
         }
         shell.clearBody()
         shell.select(tab)
-        shell.updatePhoneChrome(tab == 0 || tab == 8 || tab == 2)
+        // 排行榜没有通栏大图，必须和其它页一样让出状态栏，否则顶栏会钻到状态栏底下。
+        shell.updatePhoneChrome(tab == 0 || tab == 8)
         shell.updateImmersive(phoneUi() && tab == 8)
         if (phoneUi() && tab == 8) applyFeedImmersive()
         nav.addAll(shell.navigation)
@@ -8362,62 +8363,53 @@ class MainActivity : Activity() {
     }
 
     /** 排行榜右上角「观看统计」：浅色全屏页，展示本机累计时长与最近观看。 */
+    /** 页内全屏层栈：新剧榜、观看统计这类整页，盖在 contentHost 上，而不是另开系统窗口。 */
+    private val sheets = ArrayDeque<Sheet>()
+
+    private inner class Sheet(val layer: FrameLayout) {
+        val isOpen: Boolean get() = layer.parent != null
+
+        fun dismiss() {
+            if (sheets.remove(this)) contentHost.removeView(layer)
+        }
+    }
+
     /**
-     * 全屏页统一外壳（新剧榜 / 观看统计用）。
+     * 打开一层页内全屏页。
      *
-     * 之前的做法是"开着 decorFits(false)，再给内容加一份状态栏高度的 padding"——
-     * 结果窗口本身没铺到状态栏，状态栏那条露出的是上一页海报，内容又被顶下去一整条，
-     * 于是同一颗返回键在不同页面一会儿高一会儿低。
-     *
-     * 现在：窗口强制铺满整屏（NO_LIMITS + 挖孔 SHORT_EDGES），
-     * 顶部只按系统真正给的状态栏高度让一次，任何机型都只有一个值。
+     * 以前这两页是 Dialog：Dialog 自带一个系统窗口，在小米这类 ROM 上窗口只铺到状态栏下面，
+     * 状态栏那条露出的是上一页海报；再给内容补一条状态栏高度，返回键就整体下沉一整条。
+     * 现在改成跟首页同一个窗口里的覆盖层，状态栏从物理上被盖住，位置只由一次 inset 决定。
      */
-    private fun fullScreenSheet(): Pair<Dialog, LinearLayout> {
-        val dialog = Dialog(this)
-        val root = column()
-        root.setBackgroundColor(TvStyle.background)
-        dialog.setContentView(root)
-        dialog.window?.apply {
-            setLayout(-1, -1)
-            setGravity(Gravity.TOP or Gravity.START)
-            setBackgroundDrawable(ColorDrawable(TvStyle.background))
-            WindowCompat.setDecorFitsSystemWindows(this, false)
-            addFlags(
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
-            )
-            attributes = attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    private fun openSheet(): Sheet {
+        val layer =
+            FrameLayout(this).apply {
+                setBackgroundColor(TvStyle.background)
+                isClickable = true
+                isFocusable = true
             }
-            statusBarColor = TvStyle.background
-            navigationBarColor = TvStyle.background
-            WindowInsetsControllerCompat(this, decorView).apply {
-                isAppearanceLightStatusBars = TvStyle.isLight
-                isAppearanceLightNavigationBars = TvStyle.isLight
-            }
-            setDimAmount(0f)
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            if (view.paddingTop != bars.top || view.paddingBottom != bars.bottom)
-                view.setPadding(0, bars.top, 0, bars.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
-        return dialog to root
+        contentHost.addView(layer, FrameLayout.LayoutParams(-1, -1))
+        val sheet = Sheet(layer)
+        sheets.addLast(sheet)
+        return sheet
+    }
+
+    /** 有覆盖层时，返回键先关最上面那层。 */
+    private fun closeTopSheet(): Boolean {
+        val top = sheets.lastOrNull() ?: return false
+        top.dismiss()
+        return true
     }
 
     private fun showPhoneViewingStats() {
         val ink = TvStyle.text
         val soft = TvStyle.muted
-        val (dialog, root) = fullScreenSheet()
+        val sheet = openSheet()
+        val root = column().apply { setPadding(0, statusBarInset(), 0, 0) }
+        sheet.layer.addView(root, FrameLayout.LayoutParams(-1, -1))
 
         // 顶栏走 PhoneKit，和其它页同一颗返回键、同一高度，不再各写一套 44dp。
-        root.addView(PhoneKit.appBar(this, "观看统计", { dialog.dismiss() }))
+        root.addView(PhoneKit.appBar(this, "观看统计", { sheet.dismiss() }))
 
         fun glyph() =
             object : View(this@MainActivity) {
@@ -8496,8 +8488,7 @@ class MainActivity : Activity() {
             )
             stage.addView(empty, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
             root.addView(stage, lp(-1, 0).apply { weight = 1f })
-            dialog.show()
-            return
+                return
         }
 
         val hours = playedMinutes / 60
@@ -8560,7 +8551,6 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         root.addView(scroll, lp(-1, 0).apply { weight = 1f })
-        dialog.show()
     }
 
     /** 手机「追剧日历」：官方新剧榜的日历/推荐双视图，不再复用排行榜网格。 */
@@ -8569,7 +8559,9 @@ class MainActivity : Activity() {
         val ink = TvStyle.text
         val soft = TvStyle.muted
         val line = TvStyle.outline
-        val (dialog, root) = fullScreenSheet()
+        val sheet = openSheet()
+        val root = column().apply { setPadding(0, statusBarInset(), 0, 0) }
+        sheet.layer.addView(root, FrameLayout.LayoutParams(-1, -1))
 
         // 顶栏走 PhoneKit，返回键位置与其它页完全一致。
         lateinit var moreButton: View
@@ -8577,12 +8569,12 @@ class MainActivity : Activity() {
             PhoneKit.action(this, PhoneKit.dots(this), "更多") {
                 AlertDialog.Builder(this)
                     .setItems(arrayOf("观看统计", "设置")) { _, which ->
-                        dialog.dismiss()
+                        sheet.dismiss()
                         if (which == 0) showPhoneViewingStats() else switchTab(6)
                     }
                     .show()
             }
-        root.addView(PhoneKit.appBar(this, "新剧榜", { dialog.dismiss() }, listOf(moreButton)))
+        root.addView(PhoneKit.appBar(this, "新剧榜", { sheet.dismiss() }, listOf(moreButton)))
 
         val segment = row().apply {
             setPadding(dp(2), dp(2), dp(2), dp(2))
@@ -8604,7 +8596,7 @@ class MainActivity : Activity() {
         var mode = 0
 
         fun open(item: Series) {
-            dialog.dismiss()
+            sheet.dismiss()
             openDetail(item, fromPhone = phoneUi())
         }
 
@@ -8816,7 +8808,7 @@ class MainActivity : Activity() {
             rankWorker.submit {
                 val result = runCatching { repository.rankSnapshot(RankBoard.NEW) }
                 main.post {
-                    if (!dialog.isShowing) return@post
+                    if (sheet.layer.parent == null) return@post
                     result.fold(
                         { snapshot ->
                             items = snapshot.items
@@ -8830,8 +8822,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        dialog.setOnDismissListener { nav.getOrNull(0)?.requestFocus() }
-        dialog.show()
+        sheet.layer.post { nav.getOrNull(0)?.requestFocus() }
     }
 
     /** 首页「追剧日历」：把预约/追的剧按上线日期分组，而不是只给一个列表。 */
@@ -12975,6 +12966,12 @@ class MainActivity : Activity() {
                         override fun onPlayerError(error: PlaybackException) {
                             if (active()) playerFailure(error)
                         }
+
+                        // 拿到真实视频宽高后重算一次铺满倍数：不补这一条，等比/拉伸铺满要等
+                        // 下一次布局才生效，实际表现就是"选了没反应"。
+                        override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                            if (active()) main.post { syncDanmakuBand() }
+                        }
                     }
                 playerListener = listener
                 p.addListener(listener)
@@ -15927,6 +15924,8 @@ class MainActivity : Activity() {
      *  返回键只负责页面内后退；界面模式不匹配时由右上角提示按钮手动切换，
      *  避免电视模式误按一次返回就掉回手机布局。 */
     private fun handleBackRequest() {
+        // 新剧榜 / 观看统计是页内覆盖层，返回先关它，再走原来的页面返回。
+        if (closeTopSheet()) return
         goBack()
     }
 
