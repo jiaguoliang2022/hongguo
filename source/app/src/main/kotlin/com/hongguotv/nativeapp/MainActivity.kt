@@ -8362,51 +8362,62 @@ class MainActivity : Activity() {
     }
 
     /** 排行榜右上角「观看统计」：浅色全屏页，展示本机累计时长与最近观看。 */
-    private fun showPhoneViewingStats() {
-        val ink = TvStyle.text
-        val soft = TvStyle.muted
+    /**
+     * 全屏页统一外壳（新剧榜 / 观看统计用）。
+     *
+     * 之前的做法是"开着 decorFits(false)，再给内容加一份状态栏高度的 padding"——
+     * 结果窗口本身没铺到状态栏，状态栏那条露出的是上一页海报，内容又被顶下去一整条，
+     * 于是同一颗返回键在不同页面一会儿高一会儿低。
+     *
+     * 现在：窗口强制铺满整屏（NO_LIMITS + 挖孔 SHORT_EDGES），
+     * 顶部只按系统真正给的状态栏高度让一次，任何机型都只有一个值。
+     */
+    private fun fullScreenSheet(): Pair<Dialog, LinearLayout> {
         val dialog = Dialog(this)
-        val root = column().apply {
-            setBackgroundColor(TvStyle.background)
-            setPadding(0, overlayTopInset(), 0, 0)
-        }
+        val root = column()
+        root.setBackgroundColor(TvStyle.background)
         dialog.setContentView(root)
         dialog.window?.apply {
             setLayout(-1, -1)
-            setGravity(Gravity.TOP)
+            setGravity(Gravity.TOP or Gravity.START)
             setBackgroundDrawable(ColorDrawable(TvStyle.background))
-            // 铺到状态栏后面：否则顶部会露出上一页的海报一条，看着像没铺满。
             WindowCompat.setDecorFitsSystemWindows(this, false)
+            addFlags(
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
+            )
+            attributes = attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             statusBarColor = TvStyle.background
             navigationBarColor = TvStyle.background
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             WindowInsetsControllerCompat(this, decorView).apply {
                 isAppearanceLightStatusBars = TvStyle.isLight
                 isAppearanceLightNavigationBars = TvStyle.isLight
             }
             setDimAmount(0f)
         }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                )
+            if (view.paddingTop != bars.top || view.paddingBottom != bars.bottom)
+                view.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+        return dialog to root
+    }
 
-        val header = row().apply { setPadding(dp(16), dp(6), dp(16), dp(6)) }
-        header.addView(
-            ImageView(this).apply {
-                setImageDrawable(TvGlyph(30, dp(24), TvStyle.text))
-                scaleType = ImageView.ScaleType.CENTER
-                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
-                contentDescription = "返回"
-                isClickable = true
-                setOnClickListener { dialog.dismiss() }
-            },
-            lp(dp(44), dp(44)),
-        )
-        header.addView(
-            text("观看统计", 24f, ink).apply {
-                typeface = TvType.strong
-                setPadding(dp(12), 0, 0, 0)
-            },
-            lp(0, -2).apply { weight = 1f },
-        )
-        root.addView(header)
+    private fun showPhoneViewingStats() {
+        val ink = TvStyle.text
+        val soft = TvStyle.muted
+        val (dialog, root) = fullScreenSheet()
+
+        // 顶栏走 PhoneKit，和其它页同一颗返回键、同一高度，不再各写一套 44dp。
+        root.addView(PhoneKit.appBar(this, "观看统计", { dialog.dismiss() }))
 
         fun glyph() =
             object : View(this@MainActivity) {
@@ -8558,75 +8569,20 @@ class MainActivity : Activity() {
         val ink = TvStyle.text
         val soft = TvStyle.muted
         val line = TvStyle.outline
-        val dialog = Dialog(this)
-        val root = column().apply {
-            setBackgroundColor(paper)
-            setPadding(0, overlayTopInset(), 0, 0)
-        }
-        dialog.setContentView(root)
-        dialog.window?.apply {
-            setLayout(-1, -1)
-            setGravity(Gravity.TOP)
-            setBackgroundDrawable(ColorDrawable(paper))
-            // 铺到状态栏后面，顶部不再露出上一页海报。
-            WindowCompat.setDecorFitsSystemWindows(this, false)
-            statusBarColor = paper
-            navigationBarColor = paper
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            WindowInsetsControllerCompat(this, decorView).apply {
-                isAppearanceLightStatusBars = TvStyle.isLight
-                isAppearanceLightNavigationBars = TvStyle.isLight
+        val (dialog, root) = fullScreenSheet()
+
+        // 顶栏走 PhoneKit，返回键位置与其它页完全一致。
+        lateinit var moreButton: View
+        moreButton =
+            PhoneKit.action(this, PhoneKit.dots(this), "更多") {
+                AlertDialog.Builder(this)
+                    .setItems(arrayOf("观看统计", "设置")) { _, which ->
+                        dialog.dismiss()
+                        if (which == 0) showPhoneViewingStats() else switchTab(6)
+                    }
+                    .show()
             }
-            setDimAmount(0f)
-        }
-
-        val header = row().apply { setPadding(dp(16), dp(6), dp(16), dp(6)) }
-        header.addView(
-            ImageView(this).apply {
-                setImageDrawable(TvGlyph(30, dp(24), TvStyle.text))
-                scaleType = ImageView.ScaleType.CENTER
-                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
-                contentDescription = "返回"
-                isClickable = true
-                setOnClickListener { dialog.dismiss() }
-            },
-            lp(dp(44), dp(44)),
-        )
-        header.addView(
-            text("新剧榜", 24f, ink).apply {
-                typeface = TvType.strong
-                setPadding(dp(12), 0, 0, 0)
-            },
-            lp(0, -2).apply { weight = 1f },
-        )
-        header.addView(
-            object : View(this@MainActivity) {
-                private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
-
-                override fun onDraw(canvas: Canvas) {
-                    val d = resources.displayMetrics.density
-                    val r = 1.9f * d
-                    val gap = 5.8f * d
-                    val cx = width / 2f
-                    val cy = height / 2f
-                    for (i in -1..1) canvas.drawCircle(cx + i * gap, cy, r, paint)
-                }
-            }.apply {
-                background = TvStyle.glass(this@MainActivity, radius = TvStyle.RADIUS_FULL)
-                contentDescription = "更多"
-                isClickable = true
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setItems(arrayOf("观看统计", "设置")) { _, which ->
-                            dialog.dismiss()
-                            if (which == 0) showPhoneViewingStats() else switchTab(6)
-                        }
-                        .show()
-                }
-            },
-            lp(dp(44), dp(44)),
-        )
-        root.addView(header)
+        root.addView(PhoneKit.appBar(this, "新剧榜", { dialog.dismiss() }, listOf(moreButton)))
 
         val segment = row().apply {
             setPadding(dp(2), dp(2), dp(2), dp(2))
