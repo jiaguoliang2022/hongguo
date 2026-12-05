@@ -4249,9 +4249,9 @@ class MainActivity : Activity() {
             TvTextView(this).apply {
                 text = "▶"
                 textSize = UiType.snap(14f)
-                setTextColor(Color.rgb(14, 15, 18))
+                setTextColor(TvStyle.onAccent)
                 gravity = Gravity.CENTER
-                background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = TvStyle.RADIUS_FULL)
+                background = TvStyle.shape(this@MainActivity, TvStyle.selection, radius = TvStyle.RADIUS_FULL)
             },
             lp(dp(44), dp(44)).apply { rightMargin = dp(12) },
         )
@@ -4319,12 +4319,7 @@ class MainActivity : Activity() {
                 }
                 val poster = FrameLayout(this).apply {
                     clipToOutline = true
-                    outlineProvider =
-                        object : ViewOutlineProvider() {
-                            override fun getOutline(v: View, outline: Outline) {
-                                outline.setRoundRect(0, 0, v.width, v.height, dp(10).toFloat())
-                            }
-                        }
+                    background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
                 }
                 val image =
                     ImageView(this).apply {
@@ -4337,7 +4332,7 @@ class MainActivity : Activity() {
                 poster.addView(
                     text("⋯", 15f, Color.WHITE).apply {
                         gravity = Gravity.CENTER
-                        background = TvStyle.shape(this@MainActivity, Color.argb(158, 0, 0, 0), radius = 13)
+                        background = TvStyle.shape(this@MainActivity, Color.argb(150, 0, 0, 0), radius = TvStyle.RADIUS_FULL)
                         isClickable = true
                         contentDescription = "更多操作"
                         setOnClickListener { quickActions(item, it) }
@@ -4355,18 +4350,16 @@ class MainActivity : Activity() {
                         else -> ""
                     }
                 if (state.isNotBlank()) {
+                    // 全站只有正红一种彩色：有更新用红，其余用压暗玻璃，不再出现橙/蓝/绿三色。
+                    val update = state == "有更新"
                     poster.addView(
-                        text(state, 10f, Color.WHITE).apply {
+                        text(state, 10f, if (update) TvStyle.onAccent else TvStyle.text).apply {
                             setPadding(dp(7), dp(3), dp(7), dp(3))
                             background =
                                 TvStyle.shape(
                                     this@MainActivity,
-                                    when (state) {
-                                        "有更新" -> Color.argb(230, 245, 158, 11)
-                                        "想看" -> Color.argb(230, 59, 130, 246)
-                                        else -> Color.argb(230, 34, 197, 94)
-                                    },
-                                    radius = 5,
+                                    if (update) TvStyle.selection else Color.argb(150, 0, 0, 0),
+                                    radius = 6,
                                 )
                         },
                         FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
@@ -4499,12 +4492,7 @@ class MainActivity : Activity() {
                 val poster =
                     FrameLayout(this).apply {
                         clipToOutline = true
-                        outlineProvider =
-                            object : ViewOutlineProvider() {
-                                override fun getOutline(v: View, outline: Outline) {
-                                    outline.setRoundRect(0, 0, v.width, v.height, dp(10).toFloat())
-                                }
-                            }
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, TvStyle.outline, TvStyle.RADIUS_POSTER)
                     }
                 val image =
                     ImageView(this).apply {
@@ -4880,62 +4868,37 @@ class MainActivity : Activity() {
             return
         }
         val count = personalRowsAll(tab).size
-        val titleRow = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(8)) }
         personalCountLabel =
             text(personalTitle(tab, count), 1f, muted).apply { visibility = View.GONE }
-        titleRow.addView(
-            TvTextView(this).apply {
-                text = "‹"
-                textSize = UiType.snap(22f)
-                setTextColor(TvStyle.text)
-                gravity = Gravity.CENTER
-                background = TvStyle.glass(this@MainActivity, radius = 20)
-                isClickable = true
-                contentDescription = "返回"
-                setOnClickListener { switchTab(0) }
-            },
-            lp(dp(40), dp(40)).apply { rightMargin = dp(12) },
+        lateinit var moreButton: View
+        moreButton =
+            PhoneKit.action(
+                this,
+                text("⋯", 21f, TvStyle.text).apply { gravity = Gravity.CENTER },
+                "更多",
+            ) { phonePersonalMore(tab, moreButton) }
+        val refreshButton =
+            PhoneKit.action(
+                this,
+                ImageView(this).apply {
+                    setImageDrawable(TvGlyph(12, dp(22), TvStyle.text))
+                    scaleType = ImageView.ScaleType.CENTER
+                },
+                "刷新",
+            ) {
+                if (personalCloudSelected() && cloudAccount.signedIn) refreshAccountSection()
+                else showCatalog()
+            }
+        parent.addView(
+            PhoneKit.appBar(
+                this,
+                if (tab == 4) "最近观看" else "追剧",
+                { switchTab(0) },
+                listOf(refreshButton, moreButton),
+                subtitle = "共 $count 部",
+            ),
+            lp(-1, -2),
         )
-        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        heading.addView(
-            text(if (tab == 4) "最近观看" else "追剧", 22f).apply {
-                typeface = TvType.strong
-            },
-        )
-        heading.addView(
-            text(" · $count", 13f, muted).apply { setPadding(dp(3), dp(4), 0, 0) },
-        )
-        titleRow.addView(heading, lp(0, -2).apply { weight = 1f })
-        titleRow.addView(
-            TvTextView(this).apply {
-                text = "↻"
-                textSize = UiType.snap(20f)
-                setTextColor(TvStyle.text)
-                gravity = Gravity.CENTER
-                background = TvStyle.glass(this@MainActivity, radius = 20)
-                isClickable = true
-                contentDescription = "刷新"
-                setOnClickListener {
-                    if (personalCloudSelected() && cloudAccount.signedIn) refreshAccountSection()
-                    else showCatalog()
-                }
-            },
-            lp(dp(40), dp(40)).apply { rightMargin = dp(10) },
-        )
-        titleRow.addView(
-            TvTextView(this).apply {
-                text = "⋯"
-                textSize = UiType.snap(21f)
-                setTextColor(TvStyle.text)
-                gravity = Gravity.CENTER
-                background = TvStyle.glass(this@MainActivity, radius = 20)
-                isClickable = true
-                contentDescription = "更多"
-                setOnClickListener { phonePersonalMore(tab, this) }
-            },
-            lp(dp(40), dp(40)),
-        )
-        parent.addView(titleRow, lp(-1, -2))
 
         // 搜索 + 本机 / 红果来源分段放在同一行，避免占掉整行高度。
         val tools = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(8)) }
@@ -11762,8 +11725,8 @@ class MainActivity : Activity() {
                     textSize = UiType.snap(16f)
                     gravity = Gravity.CENTER
                     typeface = TvType.strong
-                    setTextColor(Color.rgb(13, 16, 22))
-                    background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = TvStyle.RADIUS_FULL)
+                    setTextColor(TvStyle.onAccent)
+                    background = TvStyle.shape(this@MainActivity, TvStyle.selection, radius = TvStyle.RADIUS_FULL)
                     isClickable = true
                     contentDescription = "剧集加载中"
                     setOnClickListener { android.widget.Toast.makeText(this@MainActivity, "剧集还在加载，稍等一下", android.widget.Toast.LENGTH_SHORT).show() }
@@ -12090,10 +12053,10 @@ class MainActivity : Activity() {
                 playEpisode(if (watched) 0 else target.index, if (watched) 0 else target.position)
             }
         if (phone) {
-            // 参考版：白色主播放胶囊 + 右侧独立圆形下载。
+            // 红黑单主题：主播放是全页唯一的实心正红，右侧下载保持玻璃圆钮。
             actions.gravity = Gravity.CENTER_VERTICAL
-            play.background = TvStyle.shape(this@MainActivity, Color.WHITE, radius = TvStyle.RADIUS_FULL)
-            play.setTextColor(Color.rgb(13, 16, 22))
+            play.background = TvStyle.shape(this@MainActivity, TvStyle.selection, radius = TvStyle.RADIUS_FULL)
+            play.setTextColor(TvStyle.onAccent)
             play.typeface = TvType.strong
             play.textSize = UiType.snap(16f)
             play.gravity = Gravity.CENTER
