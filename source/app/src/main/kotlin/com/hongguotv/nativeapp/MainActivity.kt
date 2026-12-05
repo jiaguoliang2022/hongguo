@@ -1397,6 +1397,42 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 详情页剧集还没回来时的占位：标题条 + 集数方块，和真选集区同一套尺寸，回来原地替换。 */
+    private fun phoneEpisodeSkeleton(): View {
+        val wrap = column().apply { setPadding(0, dp(20), 0, dp(6)) }
+        wrap.addView(
+            View(this).apply {
+                background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = 5)
+                alpha = .7f
+                breathe(this)
+            },
+            lp(dp(96), dp(14)),
+        )
+        repeat(2) { line ->
+            val strip = row().apply { setPadding(0, 0, 0, 0) }
+            repeat(5) { index ->
+                val cell =
+                    View(this).apply {
+                        background = TvStyle.shape(this@MainActivity, TvStyle.raised, radius = 10)
+                        breathe(this)
+                    }
+                strip.addView(
+                    cell,
+                    lp(0, dp(44)).apply {
+                        weight = 1f
+                        if (index > 0) leftMargin = dp(8)
+                    },
+                )
+            }
+            wrap.addView(
+                strip,
+                lp(-1, -2).apply { topMargin = if (line == 0) dp(12) else dp(8) },
+            )
+        }
+        wrap.addView(View(this), lp(-1, dp(4)))
+        return wrap
+    }
+
     /**
      * 启动那一下的"门面"：图标放大落位 + 名字淡入，随后整块淡出交给首页。
      * 总时长压到 ~0.9 秒，不挡首屏渲染（首屏在它下面照常加载）。
@@ -11695,7 +11731,7 @@ class MainActivity : Activity() {
                 },
                 lp(-1, dp(48)).apply { topMargin = dp(14) },
             )
-            info.addView(text("正在加载剧集…", 13f, muted).apply { setPadding(0, dp(22), 0, dp(18)) })
+            info.addView(phoneEpisodeSkeleton(), lp(-1, -2))
             page.addView(info, lp(-1, -2))
         }
         if (!phone) {
