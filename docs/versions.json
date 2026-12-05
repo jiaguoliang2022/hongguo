@@ -398,6 +398,18 @@
       "sha256": "08a7a37e8614b2606cf946645c7df60b6b42d69cb0d17dcb45ee9cd3c1fe4b23",
       "apk": "santangguo-4.7.35.apk",
       "source": "santangguo-4.7.35-source.zip"
+    },
+    {
+      "versionName": "4.7.36",
+      "versionCode": 50055,
+      "tag": "tangsanguo-4.7.36",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修复点图标即闪退：缓存预热挪出构造阶段，改在 onCreate 内安装",
+      "size": 34093816,
+      "sha256": "5f8c326a341dd2dd44895f36cee1e0e1f16cd21dac2da8e1bb3a1ec5f9709f0c",
+      "apk": "santangguo-4.7.36.apk",
+      "source": "santangguo-4.7.36-source.zip"
     }
   ]
 }

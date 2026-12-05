@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50054,
-  "versionName": "4.7.35",
+  "versionCode": 50055,
+  "versionName": "4.7.36",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "修复启动闪退：启动页改用PNG、去掉monochrome、新增崩溃自检页可直接看错误栈",
+  "notes": "修复点图标即闪退：缓存预热挪出构造阶段，改在 onCreate 内安装",
   "apk": {
-    "name": "santangguo-4.7.35.apk",
-    "size": 34093810,
-    "sha256": "08a7a37e8614b2606cf946645c7df60b6b42d69cb0d17dcb45ee9cd3c1fe4b23",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.35/santangguo-4.7.35.apk",
+    "name": "santangguo-4.7.36.apk",
+    "size": 34093816,
+    "sha256": "5f8c326a341dd2dd44895f36cee1e0e1f16cd21dac2da8e1bb3a1ec5f9709f0c",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.36/santangguo-4.7.36.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.35/santangguo-4.7.35.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.36/santangguo-4.7.36.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.35/santangguo-4.7.35.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.35/santangguo-4.7.35.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.35/santangguo-4.7.35.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.36/santangguo-4.7.36.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.36/santangguo-4.7.36.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.36/santangguo-4.7.36.apk"
     ]
   }
 }
