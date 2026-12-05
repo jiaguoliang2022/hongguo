@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50040,
-  "versionName": "4.7.21",
+  "versionCode": 50041,
+  "versionName": "4.7.22",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "排行榜与新剧榜右上角三点统一：改成实心三点图标，点开都是观看统计/设置；新剧榜那个原来点不动，现在有反应了",
+  "notes": "发现页首屏加速：分类并发加载+本地快照秒显；海报缓存延长至30天",
   "apk": {
-    "name": "santangguo-4.7.21.apk",
-    "size": 34125154,
-    "sha256": "88f4c8c29f52c657d6768a84e3fbcff2a58bc01bd26fba780e66b77253375688",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
+    "name": "santangguo-4.7.22.apk",
+    "size": 34125161,
+    "sha256": "309129ebcd35a8dfea199e85823eac2bc2a803c5981f829902de411665888aba",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.22/santangguo-4.7.22.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.22/santangguo-4.7.22.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.21/santangguo-4.7.21.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.22/santangguo-4.7.22.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.22/santangguo-4.7.22.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.22/santangguo-4.7.22.apk"
     ]
   }
 }
