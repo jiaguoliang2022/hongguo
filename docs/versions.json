@@ -434,6 +434,18 @@
       "sha256": "ef2bde0961b26156a83b5ce1f257dc344654c0a88d027e76b1a1778bf10ba759",
       "apk": "santangguo-4.7.38.apk",
       "source": "santangguo-4.7.38-source.zip"
+    },
+    {
+      "versionName": "4.7.39",
+      "versionCode": 50058,
+      "tag": "tangsanguo-4.7.39",
+      "publishedAt": "2026-12-05",
+      "badge": "自动构建",
+      "notes": "修复竖屏等比铺满失效：不再依赖播放器内部缩放，改为按容器倍数放大画面",
+      "size": 34095362,
+      "sha256": "26df516ac8148ea9947af1dcc4aef44e2c6f3d78a66e81b61b386c33159b500a",
+      "apk": "santangguo-4.7.39.apk",
+      "source": "santangguo-4.7.39-source.zip"
     }
   ]
 }
