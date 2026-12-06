@@ -126,7 +126,11 @@ data class Rendition(
  * All playable renditions of one episode. Capability-first selection: TV boxes commonly cap AVC
  * decoders at 1920x1088 with width/height checked independently, rejecting portrait sizes.
  */
-class StreamLadder(val renditions: List<Rendition>) {
+class StreamLadder(
+    val renditions: List<Rendition>,
+    /** 高清档没拿到时的原因，供界面如实解释：SOURCE_MAX=片源最高就这一档，FETCH_FAILED=取 1080 失败。 */
+    val hdNote: String? = null,
+) {
     // Ascending order: a greater element is the better tier (higher quality, h264 over others).
     // maxWithOrNull picks the best tier; minWithOrNull yields the closest-below fallback.
     private val better =

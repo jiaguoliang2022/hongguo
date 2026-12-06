@@ -19,6 +19,10 @@ internal class DiscoveryScreen(
     private val more: (Series, View) -> Unit,
     private val fetch:
         (DiscoverySelection, DiscoveryCursor?, (FilteredDiscoveryPage?, Throwable?) -> Unit) -> Unit,
+    /** 手机从发现页分区进来时用的返回：回到发现页。电视端传 null。 */
+    private val exit: (() -> Unit)? = null,
+    /** 手机状态栏避让高度；0 表示由外层负责。 */
+    private val topInset: Int = 0,
 ) : LinearLayout(context) {
     private val types = LinearLayout(context)
     private val title = TvTextView(context)
@@ -83,7 +87,7 @@ internal class DiscoveryScreen(
         // 电视首屏默认收起筛选，先把六列海报多露几行；需要精细筛选时按“展开筛选”。
         // 筛选默认收起：进来先看海报，要筛再展开。手机和电视一致。
         state.expanded = false
-        if (phone) setPadding(dp(16), 0, dp(16), 0)
+        if (phone) setPadding(dp(16), topInset + dp(4), dp(16), 0)
         val bar = LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         header = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -93,9 +97,36 @@ internal class DiscoveryScreen(
         title.apply {
             text = "找剧"; textSize = UiType.snap(if (phone) 22f else 28f); setTextColor(TvStyle.text)
             typeface = TvType.strong
-            setPadding(0, 0, 0, dp(8))
+            setPadding(if (phone) dp(2) else 0, 0, 0, dp(8))
+            gravity = android.view.Gravity.CENTER_VERTICAL
         }
-        header.addView(title)
+        if (phone) {
+            // 手机是从发现页分区（真人剧/漫剧/AI 剧）点进来的二级页：必须自带返回，
+            // 不能只留一个孤立标题，用户会找不到回发现页的路。
+            val top = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val back =
+                ImageView(context).apply {
+                    id = View.generateViewId()
+                    setImageDrawable(TvGlyph(30, dp(20), TvStyle.text))
+                    scaleType = ImageView.ScaleType.CENTER
+                    background = TvStyle.glass(context, radius = TvStyle.RADIUS_FULL)
+                    isFocusable = true
+                    isClickable = true
+                    contentDescription = "返回发现页"
+                    setOnClickListener {
+                        val action = exit
+                        if (action != null) action() else (context as? android.app.Activity)?.onBackPressed()
+                    }
+                }
+            top.addView(back, LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(10) })
+            top.addView(title, LayoutParams(0, -2, 1f))
+            header.addView(top, LayoutParams(-1, -2))
+        } else {
+            header.addView(title)
+        }
         if (phone) {
             // 手机上不再摆"全部类型 / 真人剧 / 漫剧 / AI 剧"那一行：分区在发现页选，
             // 进来只做筛选。"展开筛选 / 重置"左对齐贴在标题下，和分区名同一条竖线。
@@ -146,6 +177,9 @@ internal class DiscoveryScreen(
             }
         }
         browser.useRemoteNavigation()
+        // 手机是触屏：底部「已加载 N 部 · 向下浏览继续加载」会压在最后一排海报上，
+        // 且这一页本来就靠滑动续页，直接把统计行收起来，只保留滚动加载。
+        if (phone) browser.useTouchPresentation()
         addView(browser, LayoutParams(-1, 0, 1f))
         addView(emptyState, LayoutParams(-1, 0, 1f))
         renderFilters()

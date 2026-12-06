@@ -488,6 +488,15 @@ class Library(context: Context) {
     var alwaysShowProgress: Boolean
         get() = state().settings.alwaysShowProgress
         set(value) { if (value != alwaysShowProgress) { state().settings = state().settings.copy(alwaysShowProgress = value); put("alwaysShowProgress", value) } }
+    /** 播放页左上角常驻分辨率角标：手机模式下快速确认“现在到底播的几 P”。 */
+    var showResolution: Boolean
+        get() = state().settings.showResolution
+        set(value) {
+            if (value != showResolution) {
+                state().settings = state().settings.copy(showResolution = value)
+                put("showResolution", value)
+            }
+        }
     fun snapshot() = state().snapshot()
 
     fun restore(incoming: BackupData, restoreSettings: Boolean) {
@@ -511,6 +520,7 @@ class Library(context: Context) {
                 "frameMode" to { merged.settings.frame.name },
                 "videoRotation" to { merged.settings.rotation },
                 "alwaysShowProgress" to { merged.settings.alwaysShowProgress },
+                "showResolution" to { merged.settings.showResolution },
             )
         )
         flush()
@@ -538,6 +548,7 @@ class Library(context: Context) {
                 "frameMode" to { data.settings.frame.name },
                 "videoRotation" to { data.settings.rotation },
                 "alwaysShowProgress" to { data.settings.alwaysShowProgress },
+                "showResolution" to { data.settings.showResolution },
             )
         )
         flush()

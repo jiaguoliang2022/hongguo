@@ -96,20 +96,9 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
             5 to "预约", 6 to "设置", 7 to "搜索", 8 to "刷一刷", 9 to "扫码",
         )
         val phoneLabels = mapOf(0 to "发现", 1 to "发现", 3 to "追剧", 4 to "最近观看", 6 to "设置", 7 to "搜索")
-        if (!phoneLayout) {
-            rail.addView(
-                TvTextView(context).apply {
-                    text = "唐三果"
-                    textSize = UiType.snap(24f)
-                    setTextColor(TvStyle.text)
-                    typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    letterSpacing = .02f
-                    setPadding(dp(8), 0, dp(28), 0)
-                },
-                LayoutParams(0, dp(44), 1f),
-            )
-        }
+        // 电视顶栏不再放「唐三果」字标：4.7.46 以后导航项加到 9 个，
+        // 字标会把每个胶囊挤到放不下四个字（「最近观看」被裁成「最近观」）。
+        // 导航优先，品牌交给启动页和设置页承担。
         visibleTabs.forEach { index ->
             val label = if (phoneLayout) phoneLabels[index] ?: allLabels.getValue(index) else allLabels.getValue(index)
             val button = TvTextView(context).apply {
@@ -120,7 +109,8 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                     // 底栏属于固定框架，不跟「UI 大小」放大。
                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, UiType.CAPTION)
                 } else {
-                    textSize = UiType.snap(14f)
+                    // 9 项等分屏宽，14sp 时「最近观看」「排行榜」会溢出被裁；降到 13sp 刚好放下。
+                    textSize = UiType.snap(13f)
                 }
                 maxLines = 1
                 isFocusable = true
@@ -139,7 +129,9 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
                     setCompoundDrawablesWithIntrinsicBounds(null, TvGlyph(glyph, dp(24), TvStyle.muted), null, null)
                     compoundDrawablePadding = dp(1)
                 } else {
-                    setPadding(dp(18), dp(9), dp(18), dp(9))
+                    // 电视顶栏 9 项以前是 wrap_content + 18dp 内边距，1080p 上算下来超过屏宽，
+                    // 最右的「设置」被裁掉一半。改成等分权重，任何宽度都放得下。
+                    setPadding(dp(4), dp(9), dp(4), dp(9))
                     compoundDrawablePadding = 0
                     setCompoundDrawablesWithIntrinsicBounds(null, null, null, null)
                 }
@@ -154,7 +146,7 @@ internal class CatalogShell(context: Context, private val phoneLayout: Boolean =
             } else {
                 rail.addView(
                     button,
-                    LayoutParams(-2, dp(44)).apply {
+                    LayoutParams(0, dp(44), 1f).apply {
                         leftMargin = dp(2)
                         rightMargin = dp(2)
                     },

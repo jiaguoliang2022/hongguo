@@ -8,6 +8,32 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 fun main(args: Array<String>) {
     val repository = if (args.contains("--http1")) ContentRepository(http = OkHttpClient.Builder()
         .protocols(listOf(okhttp3.Protocol.HTTP_1_1)).build()) else ContentRepository()
+    if (args.contains("--probe-series")) {
+        val idx = args.indexOf("--probe-series")
+        val keyword = args.getOrNull(idx + 1) ?: error("用法: --probe-series <关键词> [起始集] [结束集]")
+        val from = args.getOrNull(idx + 2)?.toIntOrNull() ?: 0
+        val to = args.getOrNull(idx + 3)?.toIntOrNull() ?: from
+        val repo = ContentRepository()
+        try {
+            var found = runCatching { repo.search(keyword) }.getOrElse { repo.searchAll(keyword) }
+            if (found.items.isEmpty()) found = runCatching { repo.searchAll(keyword) }.getOrElse { found }
+            println("hits=" + found.items.take(8).map { "${it.title}#${it.id}" })
+            val series = found.items.firstOrNull { it.title.contains(keyword) } ?: found.items.first()
+            val detail = repo.detail(series.id)
+            println("series=${series.title} id=${series.id} episodes=${detail.episodes.size}")
+            for (i in from..to) {
+                val epId = detail.episodes.getOrNull(i) ?: continue
+                val ladder = runCatching { repo.streamLadderWithCompatibility(epId) }.getOrNull()
+                println("ep[$i]=$epId " + (ladder?.renditions?.sortedBy { it.quality }?.joinToString(",") {
+                    "${it.quality}/${it.codec}/${it.width}x${it.height}"
+                } ?: "FAILED"))
+            }
+        } finally {
+            repo.http.connectionPool.evictAll()
+            repo.http.dispatcher.executorService.shutdown()
+        }
+        return
+    }
     if (args.contains("--verify-directory")) {
         try {
             for ((series, minimumCount) in listOf("7709114780467858456" to 210, "7710503618658454553" to 78)) {

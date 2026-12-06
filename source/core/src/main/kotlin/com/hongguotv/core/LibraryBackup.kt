@@ -36,6 +36,7 @@ data class BackupSettings(
     val frame: VideoFrameMode = VideoFrameMode.FIT,
     val rotation: Int = 0,
     val alwaysShowProgress: Boolean = false,
+    val showResolution: Boolean = true,
 ) {
     fun json() =
         JSONObject()
@@ -46,6 +47,7 @@ data class BackupSettings(
             .put("frame", frame.name)
             .put("rotation", rotation)
             .put("alwaysShowProgress", alwaysShowProgress)
+            .put("showResolution", showResolution)
 }
 
 data class BackupData(
@@ -255,7 +257,8 @@ object LibraryBackup {
             searches,
             BackupSettings(quality, speed.toFloat(), autoNext, type, frame,
                 if (settings.has("rotation")) settings.number("rotation", 270).toInt().also { require(it in VideoRotation.options) } else 0,
-                if (settings.has("alwaysShowProgress")) settings.get("alwaysShowProgress").also { require(it is Boolean) } as Boolean else false),
+                if (settings.has("alwaysShowProgress")) settings.get("alwaysShowProgress").also { require(it is Boolean) } as Boolean else false,
+                if (settings.has("showResolution")) settings.get("showResolution").also { require(it is Boolean) } as Boolean else true),
             later,
             hiddenIds,
         )

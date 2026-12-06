@@ -411,8 +411,13 @@ internal object MobilePlayback {
         // 单集模型默认只按 device_level 下发 720P；同一集在 fallback_api 里显式要
         // definition=4 就能拿到 1920×1080（官方/FongMi 同机同源都是这个 1080）。
         val top = rows.maxOf { it.quality }
-        val hd = if (!allowHd || top >= 1080) emptyList() else hdFallbackRows(model, transport, top)
-        return StreamLadder(if (hd.isEmpty()) rows else (hd + rows).distinctBy { it.quality })
+        if (!allowHd || top >= 1080) return StreamLadder(rows)
+        val attempt = hdFallbackRows(model, transport, top)
+        val hd = attempt.rows
+        return StreamLadder(
+            if (hd.isEmpty()) rows else (hd + rows).distinctBy { it.quality },
+            hdNote = if (hd.isEmpty()) (if (attempt.failed) "FETCH_FAILED" else "SOURCE_MAX") else null,
+        )
     }
 
     private fun freshDevice(device: Map<String, String>): MutableMap<String, String> {
@@ -445,17 +450,26 @@ internal object MobilePlayback {
     /** 已取到的高清档缓存：同一集 30 分钟内不重复打 fallback_api。 */
     private val hdFallbackCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Rendition>>>()
 
-    private fun hdFallbackRows(model: JSONObject, transport: OkHttpClient, current: Int): List<Rendition> {
-        if (current >= 1080) return emptyList()
-        val key = model.optString("video_id").ifEmpty { return emptyList() }
+    private class HdAttempt(val rows: List<Rendition>, val failed: Boolean)
+
+    private fun hdFallbackRows(model: JSONObject, transport: OkHttpClient, current: Int): HdAttempt {
+        if (current >= 1080) return HdAttempt(emptyList(), false)
+        val key = model.optString("video_id").ifEmpty { return HdAttempt(emptyList(), false) }
         val now = System.currentTimeMillis()
-        hdFallbackCache[key]?.let { (at, rows) -> if (now - at < 30 * 60_000L) return rows }
+        // 只缓存“成功拿到更高档”，失败不缓存：电视网络抖一下不该让整集锁死 720。
+        hdFallbackCache[key]?.let { (at, rows) -> if (now - at < 30 * 60_000L && rows.isNotEmpty()) return HdAttempt(rows, false) }
+        var failed = false
         val rows = runCatching {
             fetchFallbackRows(model, transport, listOf("1" to "4", "3" to "4", "1" to "7"))
-        }.getOrDefault(emptyList()).filter { it.quality > current }
-        if (hdFallbackCache.size > 300) hdFallbackCache.clear()
-        hdFallbackCache[key] = now to rows
-        return rows
+        }.getOrElse {
+            failed = true
+            emptyList()
+        }.filter { it.quality > current }
+        if (rows.isNotEmpty()) {
+            if (hdFallbackCache.size > 300) hdFallbackCache.clear()
+            hdFallbackCache[key] = now to rows
+        }
+        return HdAttempt(rows, failed)
     }
 
     /**
@@ -468,7 +482,8 @@ internal object MobilePlayback {
         attempts: List<Pair<String, String>>,
     ): List<Rendition> {
         val endpoint = PlaybackModels.fallback(model) ?: return emptyList()
-        val client = transport.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
+        // 电视端网络慢，3 秒会把高清这一枪打死，留 6 秒。
+        val client = transport.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
         for ((codec, definition) in attempts) {
             RequestScope.ensureActive()
             val url = endpoint.toHttpUrl().newBuilder()

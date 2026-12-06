@@ -154,6 +154,8 @@ internal class OpenedStream(
     val tiers: List<Rendition>,
     val track: VideoTracks.Track?,
     val localFile: File? = null,
+    /** 高清没拿到的原因：SOURCE_MAX / FETCH_FAILED，界面据此解释而不是只说“实际 720P”。 */
+    val hdNote: String? = null,
 ) : java.io.Closeable {
     override fun close() { video?.close() }
 }
@@ -296,7 +298,7 @@ internal fun openStream(
                 if (supportsTrack(track)) {
                     val openedRendition = if (video.info.url == rendition.url) rendition
                     else rendition.copy(url = video.info.url, backupUrl = video.info.backupUrl)
-                    return OpenedStream(video, openedRendition, ladder.renditions, track)
+                    return OpenedStream(video, openedRendition, ladder.renditions, track, hdNote = ladder.hdNote)
                 }
                 Log.i(
                     "HongguoTV",
