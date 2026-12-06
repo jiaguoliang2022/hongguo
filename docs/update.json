@@ -1,24 +1,24 @@
 {
   "schema": 2,
   "packageName": "com.duanjuzhijia.shortplay",
-  "versionCode": 50070,
-  "versionName": "4.7.51",
+  "versionCode": 50073,
+  "versionName": "4.7.54",
   "minSdk": 23,
   "mandatory": false,
   "rollout": 100,
-  "notes": "真1080：单集模型只下发720时，用模型自带fallback_api按definition=4+codec_type=1直取1920×1080 H.265；清晰度显示改为实际档位；竖屏1080解码判定双向容错",
+  "notes": "手机/电视界面修复：弹幕不再压清晰度角标；竖屏全屏键可进出横屏（显式状态+方向兜底）；真人剧/漫剧/AI剧分区页加返回键、标题避让状态栏；详情页制作方长名不再丢「›」；电视顶栏 9 项等分不再裁切「设置」；外观设置副标题去掉「主题」。含 4.7.52/4.7.53：1080P 换集不再掉档、角标显示实际像素、新增分辨率显示开关。",
   "apk": {
-    "name": "santangguo-4.7.51.apk",
-    "size": 34111747,
-    "sha256": "42a00b1361e4d550dce15fea6213075e3d2d416442dc24fd696a719293df4a68",
-    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
+    "name": "santangguo-4.7.54.apk",
+    "size": 34111752,
+    "sha256": "f03c124aa2efa280311c59f485f362c592b95b350085071b792d9934e1166e94",
+    "url": "https://gh-proxy.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.54/santangguo-4.7.54.apk",
     "mirrors": [
-      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk"
+      "https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.54/santangguo-4.7.54.apk"
     ],
     "fastMirrors": [
-      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
-      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk",
-      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.51/santangguo-4.7.51.apk"
+      "https://gh-proxy.org/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.54/santangguo-4.7.54.apk",
+      "https://ghproxy.imciel.com/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.54/santangguo-4.7.54.apk",
+      "https://ghfile.geekertao.top/https://github.com/jiaguoliang2022/hongguo/releases/download/tangsanguo-4.7.54/santangguo-4.7.54.apk"
     ]
   }
 }

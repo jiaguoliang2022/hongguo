@@ -542,6 +542,18 @@
       "sha256": "42a00b1361e4d550dce15fea6213075e3d2d416442dc24fd696a719293df4a68",
       "apk": "santangguo-4.7.51.apk",
       "source": "santangguo-4.7.51-source.zip"
+    },
+    {
+      "versionName": "4.7.54",
+      "versionCode": 50073,
+      "tag": "tangsanguo-4.7.54",
+      "publishedAt": "2026-12-06",
+      "badge": "自动构建",
+      "notes": "手机/电视界面修复：弹幕不再压清晰度角标；竖屏全屏键可进出横屏（显式状态+方向兜底）；真人剧/漫剧/AI剧分区页加返回键、标题避让状态栏；详情页制作方长名不再丢「›」；电视顶栏 9 项等分不再裁切「设置」；外观设置副标题去掉「主题」。含 4.7.52/4.7.53：1080P 换集不再掉档、角标显示实际像素、新增分辨率显示开关。",
+      "size": 34111752,
+      "sha256": "f03c124aa2efa280311c59f485f362c592b95b350085071b792d9934e1166e94",
+      "apk": "santangguo-4.7.54.apk",
+      "source": "santangguo-4.7.54-source.zip"
     }
   ]
 }
